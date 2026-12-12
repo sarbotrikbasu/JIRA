@@ -1,0 +1,2791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusJira — Project & Work Item Management</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            slate: { 850: '#161e2e', 950: '#0b1120' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .dark-scroll::-webkit-scrollbar-thumb { background: #334155; }
+    .drag-over { outline: 2px dashed #6366f1; background-color: rgba(99, 102, 241, 0.06); }
+    .fade-in { animation: fadeIn 0.18s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-800">
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- ==================== GLOBAL LOADING OVERLAY ==================== -->
+  <div id="loading-screen" class="fixed inset-0 z-[90] bg-slate-900 flex flex-col items-center justify-center text-white">
+    <div class="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/30 mb-4 animate-pulse">
+      <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+      </svg>
+    </div>
+    <h2 class="text-lg font-semibold tracking-tight">Initializing NexusJira</h2>
+    <p id="loading-status" class="text-xs text-slate-400 mt-1">Connecting to workspace database...</p>
+  </div>
+
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <div id="login-screen" class="hidden min-h-screen bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden fade-in">
+      <div class="bg-slate-900 px-8 py-7 text-white flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/30 shrink-0">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">NexusJira</h1>
+          <p class="text-xs text-slate-400">Enterprise Project & Work Item Management</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="p-8 space-y-5">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Username</label>
+          <input id="login-username" type="text" required autocomplete="username" placeholder="Enter your username"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Password</label>
+          <input id="login-password" type="password" required autocomplete="current-password" placeholder="Enter your password"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" />
+        </div>
+
+        <div id="login-error" class="hidden text-xs font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"></div>
+
+        <button type="submit"
+          class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold text-sm rounded-xl shadow-md shadow-indigo-500/20 transition cursor-pointer">
+          Sign In to Workspace
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" onclick="window.toggleSidebar(false)" class="hidden fixed inset-0 bg-slate-900/60 z-40 lg:hidden"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 dark-scroll">
+      <!-- Brand -->
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center shadow-md shadow-indigo-500/20">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+            </svg>
+          </div>
+          <span class="font-bold text-white tracking-tight text-base">NexusJira</span>
+        </div>
+        <button onclick="window.toggleSidebar(false)" class="lg:hidden text-slate-400 hover:text-white p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Active Project Switcher -->
+      <div class="p-4 border-b border-slate-800">
+        <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Active Project</label>
+        <select id="sidebar-project-select" onchange="window.selectProject(this.value)"
+          class="w-full bg-slate-800 text-white text-xs font-medium rounded-xl px-3 py-2.5 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+        </select>
+      </div>
+
+      <!-- Navigation -->
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto p-3 space-y-1 text-sm">
+        <!-- Populated dynamically -->
+      </nav>
+
+      <!-- User Profile Footer -->
+      <div class="p-4 border-t border-slate-800 bg-slate-950/40">
+        <div class="flex items-center gap-3">
+          <div id="user-avatar" class="w-9 h-9 rounded-xl bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0"></div>
+          <div class="min-w-0 flex-1">
+            <p id="user-display-name" class="text-xs font-semibold text-white truncate"></p>
+            <p id="user-display-role" class="text-[11px] text-slate-400 truncate"></p>
+          </div>
+          <button onclick="window.logout()" title="Sign Out" class="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Header -->
+      <header class="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="window.toggleSidebar(true)" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="min-w-0">
+            <h2 id="page-title" class="text-base lg:text-lg font-bold text-slate-900 truncate">Dashboard</h2>
+            <p id="page-subtitle" class="text-xs text-slate-500 truncate hidden sm:block"></p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div id="sync-status-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="sync-status-text">Live Synced</span>
+          </div>
+          <button id="header-create-btn" onclick="window.openWorkItemModal()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-sm shadow-indigo-500/20 transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            <span>Create Item</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Non-Admin Filter Banner -->
+      <div id="non-admin-banner" class="hidden bg-indigo-50 border-b border-indigo-100 px-4 lg:px-6 py-2 flex items-center justify-between gap-2 text-xs text-indigo-800">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+          <span><strong>Filtered to items assigned to you.</strong> You can still view all project sprints, dates, and goals.</span>
+        </div>
+      </div>
+
+      <!-- Dynamic Workspace Container -->
+      <main id="workspace" class="flex-1 p-4 lg:p-6 overflow-x-hidden">
+        <!-- Rendered by JS -->
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL CONTAINER ==================== -->
+  <div id="modal-root" class="hidden fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div id="modal-panel" class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden fade-in my-auto">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRMATION MODAL ==================== -->
+  <div id="confirm-root" class="hidden fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 fade-in">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900">Confirm Action</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 mt-2"></p>
+      <div class="mt-6 flex items-center justify-end gap-2.5">
+        <button id="confirm-cancel" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+        <button id="confirm-ok" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IMAGE PREVIEW MODAL ==================== -->
+  <div id="lightbox-root" onclick="window.closeLightbox()" class="hidden fixed inset-0 z-[95] bg-slate-950/90 flex flex-col items-center justify-center p-4 cursor-pointer">
+    <img id="lightbox-img" src="" alt="Preview" class="max-w-full max-h-[85vh] rounded-xl shadow-2xl object-contain" />
+    <p id="lightbox-caption" class="text-xs text-slate-300 mt-3"></p>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    window.__app_id = 'nexusjira-prod';
+    window.__firebase_config = JSON.stringify({
+      apiKey: "AIzaSyAZJoJvopIKdR9dGS4mu9AzlJ0kKhqUXPY",
+      authDomain: "nexus-jira.firebaseapp.com",
+      projectId: "nexus-jira",
+      storageBucket: "nexus-jira.firebasestorage.app",
+      messagingSenderId: "395910208617",
+      appId: "1:395910208617:web:577da5bfdfe66c410396f8"
+    });
+  </script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, getDocs
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. CONFIGURATION & STATE
+    // =========================================================================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'nexusjira-default';
+    let db = null;
+    let auth = null;
+    let fbUser = null;
+    let useMemoryFallback = false;
+
+    const ROLES = ['Admin', 'Developer', 'Stakeholder', 'Tester', 'Analyst', 'Product'];
+    const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
+    const SPRINT_STATUSES = ['Planned', 'Active', 'Completed'];
+    const FIELD_TYPES = ['Text', 'Textarea', 'Number', 'Date', 'Dropdown', 'Checkbox'];
+    const COLOR_PALETTE = [
+      { name: 'Indigo', bg: 'bg-indigo-100', text: 'text-indigo-700', dot: 'bg-indigo-500', border: 'border-indigo-200' },
+      { name: 'Rose', bg: 'bg-rose-100', text: 'text-rose-700', dot: 'bg-rose-500', border: 'border-rose-200' },
+      { name: 'Emerald', bg: 'bg-emerald-100', text: 'text-emerald-700', dot: 'bg-emerald-500', border: 'border-emerald-200' },
+      { name: 'Amber', bg: 'bg-amber-100', text: 'text-amber-700', dot: 'bg-amber-500', border: 'border-amber-200' },
+      { name: 'Sky', bg: 'bg-sky-100', text: 'text-sky-700', dot: 'bg-sky-500', border: 'border-sky-200' },
+      { name: 'Purple', bg: 'bg-purple-100', text: 'text-purple-700', dot: 'bg-purple-500', border: 'border-purple-200' },
+      { name: 'Slate', bg: 'bg-slate-200', text: 'text-slate-700', dot: 'bg-slate-500', border: 'border-slate-300' },
+      { name: 'Teal', bg: 'bg-teal-100', text: 'text-teal-700', dot: 'bg-teal-500', border: 'border-teal-200' }
+    ];
+
+    const state = {
+      currentUser: null, // Logged-in app user object from `users`
+      activeView: 'dashboard', // dashboard | board | backlog | list | sprints | admin
+      adminTab: 'users', // users | types | statuses | projects
+      selectedProjectId: 'ALL', // 'ALL' (Admin only) or projectId
+      selectedSprintId: '', // Active sprint filter on Board
+      selectedTypeIdForAdmin: '', // Selected Work Item Type in Admin Tab 2
+      activeModalItemId: null, // Tracks currently open work item modal for live sync
+      activeActivityTab: 'all', // all | comments | logs
+      editingCommentId: null,
+      filters: { search: '', typeId: '', statusId: '', sprintId: '' },
+      collapsedSections: {},
+      // Live collections
+      users: [],
+      projects: [],
+      sprints: [],
+      workItems: [],
+      itemTypes: [],
+      statuses: []
+    };
+
+    // =========================================================================
+    // 2. UTILITIES & UI HELPERS
+    // =========================================================================
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getColorStyle(colorName) {
+      return COLOR_PALETTE.find(c => c.name === colorName) || COLOR_PALETTE[0];
+    }
+
+    function formatFileSize(bytes) {
+      if (!bytes) return '0 B';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function formatTimestamp(ts) {
+      if (!ts) return 'Just now';
+      try {
+        return new Date(ts).toLocaleString('en-US', {
+          month: 'short', day: 'numeric', year: 'numeric',
+          hour: 'numeric', minute: '2-digit', hour12: true
+        });
+      } catch {
+        return new Date(ts).toLocaleString();
+      }
+    }
+
+    function getActorInfo() {
+      const u = state.currentUser;
+      return {
+        actorId: u?.id || 'system',
+        actorName: u?.fullName || u?.username || 'System',
+        actorRole: u?.role || 'User'
+      };
+    }
+
+    function createActivityEntry(action, details = '', extra = {}) {
+      const actor = getActorInfo();
+      return {
+        id: uid('act'),
+        action,
+        details,
+        actorId: actor.actorId,
+        actorName: actor.actorName,
+        actorRole: actor.actorRole,
+        timestamp: Date.now(),
+        ...extra
+      };
+    }
+
+    function updateSyncBadge(isLive) {
+      const badge = document.getElementById('sync-status-badge');
+      const text = document.getElementById('sync-status-text');
+      if (!badge || !text) return;
+      if (isLive) {
+        badge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold';
+        badge.querySelector('span').className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        text.textContent = 'Live Synced';
+      } else {
+        badge.className = 'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-semibold';
+        badge.querySelector('span').className = 'w-2 h-2 rounded-full bg-amber-500';
+        text.textContent = 'Local Mode';
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-medium flex items-center justify-between gap-3 fade-in ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s';
+        setTimeout(() => el.remove(), 220);
+      }, 3200);
+    }
+
+    function showConfirm(title, message) {
+      return new Promise(resolve => {
+        const root = document.getElementById('confirm-root');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        root.classList.remove('hidden');
+        const cleanup = (val) => {
+          root.classList.add('hidden');
+          document.getElementById('confirm-ok').onclick = null;
+          document.getElementById('confirm-cancel').onclick = null;
+          resolve(val);
+        };
+        document.getElementById('confirm-ok').onclick = () => cleanup(true);
+        document.getElementById('confirm-cancel').onclick = () => cleanup(false);
+      });
+    }
+
+    function openModal(html, maxWidth = 'max-w-3xl') {
+      const root = document.getElementById('modal-root');
+      const panel = document.getElementById('modal-panel');
+      panel.className = `bg-white rounded-2xl shadow-2xl w-full ${maxWidth} max-h-[92vh] flex flex-col overflow-hidden fade-in my-auto`;
+      panel.innerHTML = html;
+      root.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      state.activeModalItemId = null;
+      state.editingCommentId = null;
+      document.getElementById('modal-root').classList.add('hidden');
+      document.getElementById('modal-panel').innerHTML = '';
+    }
+    window.closeModal = closeModal;
+
+    window.openLightbox = (src, caption) => {
+      document.getElementById('lightbox-img').src = src;
+      document.getElementById('lightbox-caption').textContent = caption || '';
+      document.getElementById('lightbox-root').classList.remove('hidden');
+    };
+    window.closeLightbox = () => {
+      document.getElementById('lightbox-root').classList.add('hidden');
+    };
+
+    window.toggleSidebar = (open) => {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sb.classList.remove('-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    };
+
+    // =========================================================================
+    // 3. DATA LAYER (FIRESTORE + SAFE IN-MEMORY FALLBACK)
+    // =========================================================================
+    function colRef(name) {
+      return collection(db, 'artifacts', appId, 'public', 'data', name);
+    }
+
+    async function saveRecord(colName, id, data) {
+      const payload = { ...data, id };
+      if (useMemoryFallback) {
+        const arr = state[colName];
+        const idx = arr.findIndex(x => x.id === id);
+        if (idx >= 0) arr[idx] = payload; else arr.push(payload);
+        renderApp();
+        return;
+      }
+      if (!fbUser) return;
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, id), payload);
+    }
+
+    async function updateRecord(colName, id, partial) {
+      if (useMemoryFallback) {
+        const item = state[colName].find(x => x.id === id);
+        if (item) Object.assign(item, partial);
+        renderApp();
+        return;
+      }
+      if (!fbUser) return;
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, id), partial);
+    }
+
+    async function deleteRecord(colName, id) {
+      if (useMemoryFallback) {
+        state[colName] = state[colName].filter(x => x.id !== id);
+        renderApp();
+        return;
+      }
+      if (!fbUser) return;
+      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, id));
+    }
+
+    // =========================================================================
+    // 4. SEED DATA (FIRST RUN)
+    // =========================================================================
+    function getSeedData() {
+      const users = [
+        {
+          id: 'u_admin', username: 'Orivis', password: 'OrivisAlpha@123', fullName: 'Orivis Admin',
+          role: 'Admin', permissions: { canCreate: true, canEdit: true, canDelete: true, canManageSprints: true }
+        }
+      ];
+
+      const statuses = [
+        { id: 'st_todo', name: 'To Do', color: 'Slate', order: 0 },
+        { id: 'st_inprog', name: 'In Progress', color: 'Indigo', order: 1 },
+        { id: 'st_review', name: 'In Review', color: 'Amber', order: 2 },
+        { id: 'st_done', name: 'Done', color: 'Emerald', order: 3 }
+      ];
+
+      const itemTypes = [
+        {
+          id: 'type_bug', name: 'Bug', icon: '🐞', color: 'Rose',
+          customFields: [
+            { id: 'cf_sev', label: 'Severity', type: 'Dropdown', options: ['Minor', 'Major', 'Critical', 'Blocker'], required: true },
+            { id: 'cf_env', label: 'Environment', type: 'Dropdown', options: ['Development', 'Staging', 'Production'], required: false }
+          ]
+        },
+        {
+          id: 'type_story', name: 'Story', icon: '📘', color: 'Emerald',
+          customFields: [
+            { id: 'cf_pts', label: 'Story Points', type: 'Number', options: [], required: false },
+            { id: 'cf_ac', label: 'Acceptance Criteria', type: 'Textarea', options: [], required: false }
+          ]
+        },
+        {
+          id: 'type_task', name: 'Task', icon: '✅', color: 'Sky',
+          customFields: [
+            { id: 'cf_est', label: 'Estimated Hours', type: 'Number', options: [], required: false }
+          ]
+        },
+        {
+          id: 'type_approval', name: 'Approval', icon: '🛡️', color: 'Purple',
+          customFields: [
+            { id: 'cf_approver', label: 'Approving Authority', type: 'Text', options: [], required: true },
+            { id: 'cf_signoff', label: 'Compliance Signed Off', type: 'Checkbox', options: [], required: false }
+          ]
+        },
+        {
+          id: 'type_proto', name: 'Prototype', icon: '🎨', color: 'Indigo',
+          customFields: [
+            { id: 'cf_figma', label: 'Design Link', type: 'Text', options: [], required: false }
+          ]
+        },
+        {
+          id: 'type_comm', name: 'Commercials', icon: '💼', color: 'Amber',
+          customFields: [
+            { id: 'cf_budget', label: 'Budget Estimate (USD)', type: 'Number', options: [], required: true },
+            { id: 'cf_vendor', label: 'Vendor Name', type: 'Text', options: [], required: false }
+          ]
+        },
+        {
+          id: 'type_epic', name: 'EPIC', icon: '⚡', color: 'Teal',
+          customFields: [
+            { id: 'cf_quarter', label: 'Target Quarter', type: 'Dropdown', options: ['Q1', 'Q2', 'Q3', 'Q4'], required: false }
+          ]
+        }
+      ];
+
+      const projects = [
+        {
+          id: 'proj_core', name: 'Core Platform', key: 'CORE',
+          description: 'Backend APIs, authentication, and enterprise billing engine.',
+          memberIds: ['u_admin'], nextSeq: 6
+        },
+        {
+          id: 'proj_mob', name: 'Mobile App', key: 'MOB',
+          description: 'iOS and Android customer experience and push notifications.',
+          memberIds: ['u_admin'], nextSeq: 3
+        }
+      ];
+
+      const sprints = [
+        {
+          id: 'sp_core_1', projectId: 'proj_core', name: 'CORE Sprint 1 — Q4 Launch',
+          startDate: '2026-12-01', endDate: '2026-12-15',
+          goal: 'Finalize OAuth2 login, fix critical payment bug, and complete security approval.',
+          status: 'Active'
+        },
+        {
+          id: 'sp_core_2', projectId: 'proj_core', name: 'CORE Sprint 2 — Analytics',
+          startDate: '2026-12-16', endDate: '2026-12-30',
+          goal: 'Build executive reporting dashboard and export pipelines.',
+          status: 'Planned'
+        },
+        {
+          id: 'sp_mob_1', projectId: 'proj_mob', name: 'MOB Sprint 1 — Onboarding',
+          startDate: '2026-12-05', endDate: '2026-12-19',
+          goal: 'Ship redesigned onboarding prototype and biometric login.',
+          status: 'Active'
+        }
+      ];
+
+      const workItems = [
+        {
+          id: 'wi_1', key: 'CORE-1', projectId: 'proj_core', typeId: 'type_epic',
+          title: 'Enterprise SSO & Role-Based Access Overhaul',
+          description: 'Unify identity management across all customer tenants with granular RBAC.',
+          statusId: 'st_inprog', assigneeId: 'u_admin', deadline: '2026-12-28',
+          sprintId: 'sp_core_1', priority: 'High',
+          details: 'Coordinate with security and compliance teams before rollout.',
+          customValues: { cf_quarter: 'Q4' }, attachments: [], createdAt: Date.now() - 86400000 * 6,
+          updatedAt: Date.now() - 86400000 * 2, updatedByName: 'Orivis Admin',
+          comments: [
+            { id: 'cmt_1', authorId: 'u_admin', authorName: 'Orivis Admin', authorRole: 'Admin', text: 'Kickoff completed with security team. Please track all dependent tasks under this epic.', createdAt: Date.now() - 86400000 * 2, edited: false }
+          ],
+          activityLog: [
+            { id: 'act_1', action: 'created', details: 'Created work item CORE-1', actorId: 'u_admin', actorName: 'Orivis Admin', actorRole: 'Admin', timestamp: Date.now() - 86400000 * 6 }
+          ]
+        },
+        {
+          id: 'wi_2', key: 'CORE-2', projectId: 'proj_core', typeId: 'type_bug',
+          title: 'Invoice PDF export fails when line items exceed 50',
+          description: 'Memory timeout occurs in the PDF worker for large enterprise invoices.',
+          statusId: 'st_inprog', assigneeId: 'u_admin', deadline: '2026-12-14',
+          sprintId: 'sp_core_1', priority: 'Critical',
+          details: 'Reproducible in staging with tenant #402. Stack trace attached in logs.',
+          customValues: { cf_sev: 'Blocker', cf_env: 'Production' }, attachments: [], createdAt: Date.now() - 86400000 * 5,
+          updatedAt: Date.now() - 3600000 * 5, updatedByName: 'Orivis Admin',
+          comments: [
+            { id: 'cmt_2', authorId: 'u_admin', authorName: 'Orivis Admin', authorRole: 'Admin', text: 'Identified memory leak in the table pagination renderer. Streaming the PDF buffer fixes it.', createdAt: Date.now() - 3600000 * 5, edited: false }
+          ],
+          activityLog: [
+            { id: 'act_2', action: 'created', details: 'Created work item CORE-2', actorId: 'u_admin', actorName: 'Orivis Admin', actorRole: 'Admin', timestamp: Date.now() - 86400000 * 5 },
+            { id: 'act_3', action: 'field_changed', field: 'Status', oldValue: 'To Do', newValue: 'In Progress', details: 'Updated Status', actorId: 'u_admin', actorName: 'Orivis Admin', actorRole: 'Admin', timestamp: Date.now() - 86400000 * 3 }
+          ]
+        },
+        {
+          id: 'wi_3', key: 'CORE-3', projectId: 'proj_core', typeId: 'type_story',
+          title: 'Add automated regression suite for checkout flow',
+          description: 'Cover multi-currency tax calculation and coupon edge cases.',
+          statusId: 'st_review', assigneeId: 'u_admin', deadline: '2026-12-15',
+          sprintId: 'sp_core_1', priority: 'Medium',
+          details: 'Run nightly on CI pipeline and post summary to QA channel.',
+          customValues: { cf_pts: '5', cf_ac: '100% pass rate across USD, EUR, INR currencies.' }, attachments: [], createdAt: Date.now() - 86400000 * 4,
+          comments: [], activityLog: []
+        },
+        {
+          id: 'wi_4', key: 'CORE-4', projectId: 'proj_core', typeId: 'type_approval',
+          title: 'SOC2 Type II Security Sign-off for Cloud Storage',
+          description: 'Obtain formal CISO approval for new encrypted bucket architecture.',
+          statusId: 'st_todo', assigneeId: 'u_admin', deadline: '2026-12-20',
+          sprintId: 'sp_core_2', priority: 'High',
+          details: 'Review encryption-at-rest documentation and key rotation policy.',
+          customValues: { cf_approver: 'VP of Security', cf_signoff: false }, attachments: [], createdAt: Date.now() - 86400000 * 3,
+          comments: [], activityLog: []
+        },
+        {
+          id: 'wi_5', key: 'CORE-5', projectId: 'proj_core', typeId: 'type_comm',
+          title: 'Annual Cloud Infrastructure Vendor Renewal',
+          description: 'Negotiate 20% volume discount for 2027 reserved compute instances.',
+          statusId: 'st_todo', assigneeId: 'u_admin', deadline: '2026-12-22',
+          sprintId: '', priority: 'Medium',
+          details: 'Compare quotes from primary and secondary cloud providers.',
+          customValues: { cf_budget: '145000', cf_vendor: 'CloudScale Corp' }, attachments: [], createdAt: Date.now() - 86400000 * 2,
+          comments: [], activityLog: []
+        },
+        {
+          id: 'wi_6', key: 'MOB-1', projectId: 'proj_mob', typeId: 'type_proto',
+          title: 'Interactive Prototype for Biometric Onboarding',
+          description: 'Design FaceID / TouchID setup screens with fallback PIN flow.',
+          statusId: 'st_done', assigneeId: 'u_admin', deadline: '2026-12-11',
+          sprintId: 'sp_mob_1', priority: 'Medium',
+          details: 'Approved by Product Design on Tuesday review.',
+          customValues: { cf_figma: 'https://figma.com/file/mob-onboarding' }, attachments: [], createdAt: Date.now() - 86400000 * 4,
+          comments: [], activityLog: []
+        },
+        {
+          id: 'wi_7', key: 'MOB-2', projectId: 'proj_mob', typeId: 'type_task',
+          title: 'Configure Push Notification Certificates for iOS',
+          description: 'Generate APNs keys and store securely in deployment secrets.',
+          statusId: 'st_todo', assigneeId: 'u_admin', deadline: '2026-12-18',
+          sprintId: '', priority: 'Low',
+          details: 'Verify silent push delivery on iOS 18 test devices.',
+          customValues: { cf_est: '4' }, attachments: [], createdAt: Date.now() - 86400000 * 1,
+          comments: [], activityLog: []
+        }
+      ];
+
+      return { users, statuses, itemTypes, projects, sprints, workItems };
+    }
+
+    async function seedIfEmpty() {
+      const seed = getSeedData();
+      if (useMemoryFallback) {
+        Object.assign(state, seed);
+        return;
+      }
+      const existingUsers = await getDocs(colRef('users'));
+      if (!existingUsers.empty) {
+        // Migrate legacy demo credentials if present from an earlier session
+        const cleanupPromises = [];
+        existingUsers.docs.forEach(d => {
+          const u = d.data();
+          if (d.id === 'u_admin' && u.username === 'admin' && u.password === 'admin123') {
+            cleanupPromises.push(setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', 'u_admin'), seed.users[0]));
+          } else if ((d.id === 'u_dev1' && u.username === 'dev1') || (d.id === 'u_qa1' && u.username === 'qa1')) {
+            cleanupPromises.push(deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', d.id)));
+          }
+        });
+        if (cleanupPromises.length) await Promise.all(cleanupPromises);
+        return;
+      }
+
+      document.getElementById('loading-status').textContent = 'Seeding initial enterprise workspace...';
+      const batchPromises = [];
+      for (const [colName, items] of Object.entries(seed)) {
+        for (const item of items) {
+          batchPromises.push(setDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, item.id), item));
+        }
+      }
+      await Promise.all(batchPromises);
+    }
+
+    // =========================================================================
+    // 5. INITIALIZATION & REAL-TIME LISTENERS
+    // =========================================================================
+    async function initApp() {
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+          auth = getAuth(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(auth, __initial_auth_token);
+            fbUser = cred.user;
+          } else {
+            const cred = await signInAnonymously(auth);
+            fbUser = cred.user;
+          }
+
+          await seedIfEmpty();
+
+          // Subscribe to all 6 collections
+          const colNames = ['users', 'projects', 'sprints', 'workItems', 'itemTypes', 'statuses'];
+          let loadedCount = 0;
+
+          await new Promise((resolve) => {
+            colNames.forEach(name => {
+              onSnapshot(colRef(name), (snap) => {
+                state[name] = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+                if (name === 'statuses') state.statuses.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+                if (name === 'workItems') state.workItems.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+                // Keep currentUser synced if edited in Admin Panel
+                if (name === 'users' && state.currentUser) {
+                  const updated = state.users.find(u => u.id === state.currentUser.id);
+                  if (updated) state.currentUser = updated;
+                  else window.logout();
+                }
+
+                if (loadedCount < colNames.length) {
+                  loadedCount++;
+                  if (loadedCount === colNames.length) resolve();
+                } else {
+                  if (state.currentUser) {
+                    renderApp();
+                    if (name === 'workItems' && state.activeModalItemId) {
+                      window.refreshOpenWorkItemActivity();
+                    }
+                  }
+                }
+              }, (err) => {
+                console.error(`Firestore listener error on ${name}:`, err);
+                showToast(`Sync error on ${name}`, 'error');
+              });
+            });
+          });
+          updateSyncBadge(true);
+        } else {
+          // Graceful fallback if Firebase config is absent
+          useMemoryFallback = true;
+          await seedIfEmpty();
+          updateSyncBadge(false);
+        }
+      } catch (err) {
+        console.error('Initialization error, falling back to in-memory mode:', err);
+        useMemoryFallback = true;
+        await seedIfEmpty();
+        updateSyncBadge(false);
+      }
+
+      document.getElementById('loading-screen').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 6. AUTHENTICATION & ACCESS CONTROL HELPERS
+    // =========================================================================
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errBox = document.getElementById('login-error');
+
+      const matched = state.users.find(u => u.username === username && u.password === password);
+      if (!matched) {
+        errBox.textContent = 'Invalid username or password. Please check your credentials.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      errBox.classList.add('hidden');
+      state.currentUser = matched;
+
+      // Set default project
+      const accessible = getAccessibleProjects();
+      if (isAdmin()) {
+        state.selectedProjectId = accessible.length ? accessible[0].id : 'ALL';
+      } else {
+        state.selectedProjectId = accessible.length ? accessible[0].id : '';
+      }
+      state.activeView = isAdmin() ? 'dashboard' : 'board';
+      state.selectedSprintId = '';
+
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      showToast(`Welcome back, ${matched.fullName} (${matched.role})`, 'success');
+      renderApp();
+    });
+
+    window.logout = () => {
+      state.currentUser = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-password').value = '';
+      showToast('Signed out successfully', 'info');
+    };
+
+    function isAdmin() {
+      return state.currentUser?.role === 'Admin';
+    }
+
+    function hasPerm(permKey) {
+      if (isAdmin()) return true;
+      return Boolean(state.currentUser?.permissions?.[permKey]);
+    }
+
+    function getAccessibleProjects() {
+      if (isAdmin()) return state.projects;
+      return state.projects.filter(p => (p.memberIds || []).includes(state.currentUser?.id));
+    }
+
+    // Returns work items visible to the current user in the active project context
+    function getVisibleWorkItems(projectId = state.selectedProjectId) {
+      let items = state.workItems;
+      if (projectId && projectId !== 'ALL') {
+        items = items.filter(i => i.projectId === projectId);
+      } else if (!isAdmin()) {
+        const projIds = new Set(getAccessibleProjects().map(p => p.id));
+        items = items.filter(i => projIds.has(i.projectId));
+      }
+      // Non-admin users ONLY see work items assigned to them
+      if (!isAdmin()) {
+        items = items.filter(i => i.assigneeId === state.currentUser?.id);
+      }
+      return items;
+    }
+
+    function getProjectSprints(projectId = state.selectedProjectId) {
+      if (projectId === 'ALL') return state.sprints;
+      return state.sprints.filter(s => s.projectId === projectId);
+    }
+
+    // =========================================================================
+    // 7. MAIN SHELL RENDERING
+    // =========================================================================
+    window.selectProject = (projectId) => {
+      state.selectedProjectId = projectId;
+      state.selectedSprintId = '';
+      state.filters = { search: '', typeId: '', statusId: '', sprintId: '' };
+      if (projectId === 'ALL' && state.activeView !== 'dashboard' && state.activeView !== 'admin') {
+        state.activeView = 'dashboard';
+      }
+      renderApp();
+    };
+
+    window.setView = (view) => {
+      state.activeView = view;
+      window.toggleSidebar(false);
+      renderApp();
+    };
+
+    function renderApp() {
+      if (!state.currentUser) return;
+
+      // Update user footer
+      const initials = (state.currentUser.fullName || state.currentUser.username).split(' ').map(s => s[0]).join('').slice(0, 2).toUpperCase();
+      document.getElementById('user-avatar').textContent = initials;
+      document.getElementById('user-display-name').textContent = state.currentUser.fullName || state.currentUser.username;
+      document.getElementById('user-display-role').textContent = state.currentUser.role;
+
+      // Update project selector
+      const projSelect = document.getElementById('sidebar-project-select');
+      const accessibleProjects = getAccessibleProjects();
+      let projOptions = '';
+      if (isAdmin()) {
+        projOptions += `<option value="ALL" ${state.selectedProjectId === 'ALL' ? 'selected' : ''}>🌐 All Projects (Overview)</option>`;
+      }
+      accessibleProjects.forEach(p => {
+        projOptions += `<option value="${p.id}" ${state.selectedProjectId === p.id ? 'selected' : ''}>[${escapeHtml(p.key)}] ${escapeHtml(p.name)}</option>`;
+      });
+      if (!accessibleProjects.length && !isAdmin()) {
+        projOptions = `<option value="">No Assigned Projects</option>`;
+        state.selectedProjectId = '';
+      } else if (state.selectedProjectId !== 'ALL' && !accessibleProjects.some(p => p.id === state.selectedProjectId)) {
+        state.selectedProjectId = accessibleProjects[0]?.id || (isAdmin() ? 'ALL' : '');
+      }
+      projSelect.innerHTML = projOptions;
+
+      // Non-admin filter banner
+      const banner = document.getElementById('non-admin-banner');
+      if (!isAdmin() && ['board', 'backlog', 'list'].includes(state.activeView)) {
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      // Header Create Button visibility
+      const createBtn = document.getElementById('header-create-btn');
+      if (hasPerm('canCreate') && (accessibleProjects.length > 0)) {
+        createBtn.classList.remove('hidden');
+      } else {
+        createBtn.classList.add('hidden');
+      }
+
+      // Sidebar Navigation
+      const navItems = [
+        { id: 'dashboard', label: isAdmin() && state.selectedProjectId === 'ALL' ? 'All Projects Overview' : 'Project Overview', icon: '📊' },
+        { id: 'board', label: 'Sprint Board', icon: '📋' },
+        { id: 'backlog', label: 'Backlog & Sprints', icon: '📚' },
+        { id: 'list', label: 'Work Items List', icon: '📝' },
+        { id: 'sprints', label: 'Sprint Management', icon: '🏃' }
+      ];
+      if (isAdmin()) {
+        navItems.push({ id: 'admin', label: 'Admin Panel', icon: '⚙️' });
+      }
+
+      document.getElementById('sidebar-nav').innerHTML = navItems.map(n => {
+        const active = state.activeView === n.id;
+        return `
+          <button onclick="window.setView('${n.id}')"
+            class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left font-medium transition cursor-pointer ${active ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}">
+            <span class="text-base leading-none">${n.icon}</span>
+            <span class="text-xs">${n.label}</span>
+          </button>
+        `;
+      }).join('');
+
+      // Page Header & Workspace Content
+      const activeProject = state.projects.find(p => p.id === state.selectedProjectId);
+      const titleMap = {
+        dashboard: state.selectedProjectId === 'ALL' ? 'All Projects Overview' : `${activeProject?.name || 'Project'} — Overview`,
+        board: 'Sprint Board',
+        backlog: 'Backlog & Sprint Planning',
+        list: 'Work Items',
+        sprints: 'Sprint Management',
+        admin: 'Admin Panel'
+      };
+      document.getElementById('page-title').textContent = titleMap[state.activeView] || 'Workspace';
+      document.getElementById('page-subtitle').textContent = activeProject
+        ? `${activeProject.key} • ${activeProject.description || 'Active workspace'}`
+        : (isAdmin() ? `Tracking ${state.projects.length} projects and ${state.workItems.length} total work items` : 'No project selected');
+
+      const ws = document.getElementById('workspace');
+      if (!accessibleProjects.length && !isAdmin()) {
+        ws.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center max-w-lg mx-auto mt-10">
+            <div class="text-4xl mb-3">🔒</div>
+            <h3 class="text-base font-bold text-slate-900">No Projects Assigned</h3>
+            <p class="text-sm text-slate-500 mt-1">You are not currently assigned to any project. Please contact your Administrator to grant project access.</p>
+          </div>`;
+        return;
+      }
+
+      switch (state.activeView) {
+        case 'dashboard': ws.innerHTML = renderDashboardView(); break;
+        case 'board': ws.innerHTML = renderBoardView(); break;
+        case 'backlog': ws.innerHTML = renderBacklogView(); break;
+        case 'list': ws.innerHTML = renderListView(); break;
+        case 'sprints': ws.innerHTML = renderSprintsView(); break;
+        case 'admin': ws.innerHTML = isAdmin() ? renderAdminView() : '<p class="text-sm text-rose-600">Access denied.</p>'; break;
+      }
+    }
+
+    // =========================================================================
+    // 8. SHARED BADGE & CARD RENDERERS
+    // =========================================================================
+    function renderTypeBadge(typeId) {
+      const t = state.itemTypes.find(x => x.id === typeId) || { name: 'Item', icon: '📌', color: 'Slate' };
+      const c = getColorStyle(t.color);
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold ${c.bg} ${c.text} border ${c.border}">${escapeHtml(t.icon)} ${escapeHtml(t.name)}</span>`;
+    }
+
+    function renderStatusBadge(statusId) {
+      const s = state.statuses.find(x => x.id === statusId) || { name: 'Unknown', color: 'Slate' };
+      const c = getColorStyle(s.color);
+      return `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold ${c.bg} ${c.text}"><span class="w-1.5 h-1.5 rounded-full ${c.dot}"></span>${escapeHtml(s.name)}</span>`;
+    }
+
+    function renderPriorityBadge(priority) {
+      const map = {
+        Critical: 'bg-rose-100 text-rose-700 border-rose-200',
+        High: 'bg-orange-100 text-orange-700 border-orange-200',
+        Medium: 'bg-amber-100 text-amber-700 border-amber-200',
+        Low: 'bg-slate-100 text-slate-600 border-slate-200'
+      };
+      return `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold border ${map[priority] || map.Medium}">${escapeHtml(priority || 'Medium')}</span>`;
+    }
+
+    function getUserName(userId) {
+      const u = state.users.find(x => x.id === userId);
+      return u ? (u.fullName || u.username) : 'Unassigned';
+    }
+
+    // =========================================================================
+    // 9. VIEW 1: DASHBOARD / OVERVIEW
+    // =========================================================================
+    function renderDashboardView() {
+      const items = getVisibleWorkItems();
+      const sprints = getProjectSprints();
+      const activeSprints = sprints.filter(s => s.status === 'Active');
+      const doneStatus = state.statuses[state.statuses.length - 1];
+      const doneCount = doneStatus ? items.filter(i => i.statusId === doneStatus.id).length : 0;
+
+      const stats = [
+        { label: isAdmin() ? 'Total Work Items' : 'My Assigned Items', value: items.length, sub: 'In current scope', color: 'text-indigo-600 bg-indigo-50' },
+        { label: 'Active Sprints', value: activeSprints.length, sub: `Out of ${sprints.length} total sprints`, color: 'text-emerald-600 bg-emerald-50' },
+        { label: 'Completed Items', value: doneCount, sub: items.length ? `${Math.round((doneCount / items.length) * 100)}% completion` : '0% completion', color: 'text-sky-600 bg-sky-50' },
+        { label: 'Accessible Projects', value: getAccessibleProjects().length, sub: isAdmin() ? 'Full Admin visibility' : 'Assigned to you', color: 'text-purple-600 bg-purple-50' }
+      ];
+
+      let projectsGrid = '';
+      if (isAdmin() && state.selectedProjectId === 'ALL') {
+        projectsGrid = `
+          <div class="mt-6">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-800">All Projects</h3>
+              <button onclick="window.setView('admin'); window.setAdminTab('projects');" class="text-xs font-semibold text-indigo-600 hover:underline">Manage Projects →</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              ${state.projects.map(p => {
+                const pItems = state.workItems.filter(i => i.projectId === p.id);
+                const pSprints = state.sprints.filter(s => s.projectId === p.id);
+                return `
+                  <div onclick="window.selectProject('${p.id}')" class="bg-white rounded-2xl border border-slate-200 p-5 hover:border-indigo-400 hover:shadow-md transition cursor-pointer">
+                    <div class="flex items-center justify-between">
+                      <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-xs">${escapeHtml(p.key)}</span>
+                      <span class="text-xs text-slate-400">${(p.memberIds || []).length} members</span>
+                    </div>
+                    <h4 class="text-base font-bold text-slate-900 mt-3">${escapeHtml(p.name)}</h4>
+                    <p class="text-xs text-slate-500 mt-1 line-clamp-2">${escapeHtml(p.description || 'No description')}</p>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                      <span><strong>${pItems.length}</strong> work items</span>
+                      <span><strong>${pSprints.length}</strong> sprints</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      const recentItems = items.slice(0, 6);
+      return `
+        <div class="space-y-6 fade-in">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            ${stats.map(s => `
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+                <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">${s.label}</p>
+                <div class="mt-2 flex items-baseline justify-between">
+                  <span class="text-3xl font-extrabold text-slate-900">${s.value}</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${s.color}">${s.sub}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          ${projectsGrid}
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Active Sprints Summary -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sm font-bold text-slate-800">Active & Upcoming Sprints</h3>
+                <button onclick="window.setView('sprints')" class="text-xs font-semibold text-indigo-600 hover:underline">View All</button>
+              </div>
+              ${sprints.length ? `
+                <div class="space-y-3">
+                  ${sprints.slice(0, 4).map(s => {
+                    const proj = state.projects.find(p => p.id === s.projectId);
+                    const spItems = items.filter(i => i.sprintId === s.id);
+                    return `
+                      <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="text-xs font-bold text-slate-900">${escapeHtml(s.name)}</span>
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${s.status === 'Active' ? 'bg-emerald-100 text-emerald-700' : s.status === 'Completed' ? 'bg-slate-200 text-slate-700' : 'bg-indigo-100 text-indigo-700'}">${escapeHtml(s.status)}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1">${proj ? `[${escapeHtml(proj.key)}] ` : ''}${escapeHtml(s.startDate || 'TBD')} → ${escapeHtml(s.endDate || 'TBD')}</p>
+                        ${s.goal ? `<p class="text-xs text-slate-600 mt-1.5">${escapeHtml(s.goal)}</p>` : ''}
+                        <p class="text-[11px] text-indigo-600 font-medium mt-2">${spItems.length} visible items in sprint</p>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : '<p class="text-xs text-slate-400 py-6 text-center">No sprints created yet.</p>'}
+            </div>
+
+            <!-- Recent Work Items -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sm font-bold text-slate-800">Recent Work Items</h3>
+                <button onclick="window.setView('list')" class="text-xs font-semibold text-indigo-600 hover:underline">View All</button>
+              </div>
+              ${recentItems.length ? `
+                <div class="divide-y divide-slate-100">
+                  ${recentItems.map(item => `
+                    <div onclick="window.openWorkItemModal('${item.id}')" class="py-3 flex items-center justify-between gap-3 hover:bg-slate-50 px-2 -mx-2 rounded-xl cursor-pointer transition">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                          <span class="text-[11px] font-bold text-slate-400">${escapeHtml(item.key)}</span>
+                          ${renderTypeBadge(item.typeId)}
+                        </div>
+                        <p class="text-xs font-semibold text-slate-800 truncate mt-1">${escapeHtml(item.title)}</p>
+                      </div>
+                      <div class="shrink-0 flex flex-col items-end gap-1">
+                        ${renderStatusBadge(item.statusId)}
+                        <span class="text-[10px] text-slate-400">${escapeHtml(getUserName(item.assigneeId))}</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : '<p class="text-xs text-slate-400 py-6 text-center">No work items in this view.</p>'}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 10. VIEW 2: SPRINT BOARD (KANBAN WITH DRAG & DROP)
+    // =========================================================================
+    window.selectBoardSprint = (sprintId) => {
+      state.selectedSprintId = sprintId;
+      renderApp();
+    };
+
+    window.onCardDragStart = (e, itemId) => {
+      e.dataTransfer.setData('text/plain', itemId);
+    };
+
+    window.onColDragOver = (e) => {
+      e.preventDefault();
+      e.currentTarget.classList.add('drag-over');
+    };
+
+    window.onColDragLeave = (e) => {
+      e.currentTarget.classList.remove('drag-over');
+    };
+
+    window.onColDrop = async (e, newStatusId) => {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over');
+      const itemId = e.dataTransfer.getData('text/plain');
+      if (!itemId) return;
+      if (!hasPerm('canEdit')) {
+        showToast('You do not have permission to edit items.', 'warning');
+        return;
+      }
+      const item = state.workItems.find(i => i.id === itemId);
+      if (!item || item.statusId === newStatusId) return;
+      const oldStatusName = state.statuses.find(s => s.id === item.statusId)?.name || 'Unknown';
+      const newStatusName = state.statuses.find(s => s.id === newStatusId)?.name || 'Unknown';
+      const logEntry = createActivityEntry('field_changed', 'Moved on Kanban board', {
+        field: 'Status', oldValue: oldStatusName, newValue: newStatusName
+      });
+      await updateRecord('workItems', itemId, {
+        statusId: newStatusId,
+        updatedAt: Date.now(),
+        updatedByName: getActorInfo().actorName,
+        activityLog: [...(item.activityLog || []), logEntry]
+      });
+      showToast(`Status updated: ${oldStatusName} → ${newStatusName}`, 'success');
+    };
+
+    window.quickStatusChange = async (itemId, newStatusId) => {
+      if (!hasPerm('canEdit')) {
+        showToast('You do not have permission to edit items.', 'warning');
+        return;
+      }
+      const item = state.workItems.find(i => i.id === itemId);
+      if (!item || item.statusId === newStatusId) return;
+      const oldStatusName = state.statuses.find(s => s.id === item.statusId)?.name || 'Unknown';
+      const newStatusName = state.statuses.find(s => s.id === newStatusId)?.name || 'Unknown';
+      const logEntry = createActivityEntry('field_changed', 'Updated Status', {
+        field: 'Status', oldValue: oldStatusName, newValue: newStatusName
+      });
+      await updateRecord('workItems', itemId, {
+        statusId: newStatusId,
+        updatedAt: Date.now(),
+        updatedByName: getActorInfo().actorName,
+        activityLog: [...(item.activityLog || []), logEntry]
+      });
+      showToast(`Status updated: ${oldStatusName} → ${newStatusName}`, 'success');
+    };
+
+    function renderBoardView() {
+      const sprints = getProjectSprints();
+      // Default to first active sprint if none selected
+      if (!state.selectedSprintId && sprints.length) {
+        const active = sprints.find(s => s.status === 'Active') || sprints[0];
+        state.selectedSprintId = active.id;
+      }
+      const activeSprint = sprints.find(s => s.id === state.selectedSprintId);
+      let items = getVisibleWorkItems();
+      if (state.selectedSprintId && state.selectedSprintId !== 'ALL_SPRINTS') {
+        items = items.filter(i => i.sprintId === state.selectedSprintId);
+      }
+
+      const doneStatus = state.statuses[state.statuses.length - 1];
+      const doneCount = doneStatus ? items.filter(i => i.statusId === doneStatus.id).length : 0;
+      const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
+
+      return `
+        <div class="space-y-4 fade-in">
+          <!-- Sprint Selector & Progress Bar -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-3">
+              <select onchange="window.selectBoardSprint(this.value)"
+                class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="ALL_SPRINTS" ${state.selectedSprintId === 'ALL_SPRINTS' ? 'selected' : ''}>All Sprints & Backlog</option>
+                ${sprints.map(s => `<option value="${s.id}" ${state.selectedSprintId === s.id ? 'selected' : ''}>${escapeHtml(s.name)} (${escapeHtml(s.status)})</option>`).join('')}
+              </select>
+              ${activeSprint ? `
+                <div class="text-xs text-slate-500">
+                  <span class="font-semibold text-slate-700">${escapeHtml(activeSprint.startDate || 'TBD')} → ${escapeHtml(activeSprint.endDate || 'TBD')}</span>
+                  ${activeSprint.goal ? `<span class="hidden sm:inline"> • ${escapeHtml(activeSprint.goal)}</span>` : ''}
+                </div>
+              ` : ''}
+            </div>
+            <div class="flex items-center gap-3 min-w-[200px]">
+              <div class="flex-1 bg-slate-100 h-2 rounded-full overflow-hidden">
+                <div class="bg-indigo-600 h-full rounded-full transition-all duration-300" style="width:${pct}%"></div>
+              </div>
+              <span class="text-xs font-bold text-slate-700 whitespace-nowrap">${pct}% (${doneCount}/${items.length})</span>
+            </div>
+          </div>
+
+          <!-- Kanban Columns -->
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-${Math.min(Math.max(state.statuses.length, 1), 4)} gap-4 items-start">
+            ${state.statuses.map(st => {
+              const colItems = items.filter(i => i.statusId === st.id);
+              const c = getColorStyle(st.color);
+              return `
+                <div ondragover="window.onColDragOver(event)" ondragleave="window.onColDragLeave(event)" ondrop="window.onColDrop(event, '${st.id}')"
+                  class="bg-slate-100/80 rounded-2xl p-3 border border-slate-200/80 min-h-[380px] flex flex-col transition">
+                  <div class="flex items-center justify-between px-1 mb-3">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2.5 h-2.5 rounded-full ${c.dot}"></span>
+                      <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">${escapeHtml(st.name)}</h4>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full bg-white text-slate-600 text-[11px] font-bold border border-slate-200">${colItems.length}</span>
+                  </div>
+
+                  <div class="space-y-2.5 flex-1">
+                    ${colItems.map(item => `
+                      <div draggable="${hasPerm('canEdit')}" ondragstart="window.onCardDragStart(event, '${item.id}')"
+                        class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs hover:border-indigo-300 hover:shadow-md transition cursor-pointer group">
+                        <div onclick="window.openWorkItemModal('${item.id}')">
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold text-slate-400">${escapeHtml(item.key)}</span>
+                            ${renderPriorityBadge(item.priority)}
+                          </div>
+                          <p class="text-xs font-semibold text-slate-900 mt-1.5 leading-snug">${escapeHtml(item.title)}</p>
+                          <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+                            ${renderTypeBadge(item.typeId)}
+                            ${(item.attachments?.length) ? `<span class="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">📎 ${item.attachments.length}</span>` : ''}
+                            ${(item.comments?.length) ? `<span class="text-[10px] text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded font-semibold">💬 ${item.comments.length}</span>` : ''}
+                          </div>
+                        </div>
+                        <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                          <span class="text-[11px] text-slate-500 truncate">${escapeHtml(getUserName(item.assigneeId))}</span>
+                          ${hasPerm('canEdit') ? `
+                            <select onchange="window.quickStatusChange('${item.id}', this.value)" onclick="event.stopPropagation()"
+                              class="text-[10px] bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-1 text-slate-600 focus:outline-none">
+                              ${state.statuses.map(opt => `<option value="${opt.id}" ${opt.id === item.statusId ? 'selected' : ''}>${escapeHtml(opt.name)}</option>`).join('')}
+                            </select>
+                          ` : ''}
+                        </div>
+                      </div>
+                    `).join('')}
+                    ${!colItems.length ? `<div class="text-center py-8 text-[11px] text-slate-400 border border-dashed border-slate-300 rounded-xl">Drop items here</div>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. VIEW 3: BACKLOG & SPRINT PLANNING
+    // =========================================================================
+    window.toggleSection = (key) => {
+      state.collapsedSections[key] = !state.collapsedSections[key];
+      renderApp();
+    };
+
+    window.moveItemToSprint = async (itemId, sprintId) => {
+      if (!hasPerm('canEdit') && !hasPerm('canManageSprints')) {
+        showToast('You do not have permission to move items.', 'warning');
+        return;
+      }
+      const item = state.workItems.find(i => i.id === itemId);
+      if (!item || (item.sprintId || '') === (sprintId || '')) return;
+      const oldSp = state.sprints.find(s => s.id === item.sprintId)?.name || 'Backlog';
+      const newSp = state.sprints.find(s => s.id === sprintId)?.name || 'Backlog';
+      const logEntry = createActivityEntry('field_changed', 'Changed Sprint assignment', {
+        field: 'Sprint', oldValue: oldSp, newValue: newSp
+      });
+      await updateRecord('workItems', itemId, {
+        sprintId,
+        updatedAt: Date.now(),
+        updatedByName: getActorInfo().actorName,
+        activityLog: [...(item.activityLog || []), logEntry]
+      });
+      showToast(sprintId ? `Moved to ${newSp}` : 'Item moved to Backlog', 'success');
+    };
+
+    window.updateFilter = (key, val) => {
+      state.filters[key] = val;
+      renderApp();
+    };
+
+    function renderBacklogView() {
+      const sprints = getProjectSprints();
+      let items = getVisibleWorkItems();
+
+      // Apply filters
+      if (state.filters.search) {
+        const q = state.filters.search.toLowerCase();
+        items = items.filter(i => i.title.toLowerCase().includes(q) || i.key.toLowerCase().includes(q));
+      }
+      if (state.filters.typeId) items = items.filter(i => i.typeId === state.filters.typeId);
+      if (state.filters.statusId) items = items.filter(i => i.statusId === state.filters.statusId);
+
+      const renderRow = (item) => {
+        const projSprints = state.sprints.filter(s => s.projectId === item.projectId);
+        return `
+          <div class="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition border-t border-slate-100">
+            <div onclick="window.openWorkItemModal('${item.id}')" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
+              <span class="text-xs font-bold text-slate-400 shrink-0 w-16">${escapeHtml(item.key)}</span>
+              ${renderTypeBadge(item.typeId)}
+              <span class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(item.title)}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              ${(item.comments?.length) ? `<span class="text-[10px] text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded font-semibold">💬 ${item.comments.length}</span>` : ''}
+              ${renderPriorityBadge(item.priority)}
+              ${renderStatusBadge(item.statusId)}
+              <span class="text-[11px] text-slate-500 hidden md:inline">${escapeHtml(getUserName(item.assigneeId))}</span>
+              ${(hasPerm('canEdit') || hasPerm('canManageSprints')) ? `
+                <select onchange="window.moveItemToSprint('${item.id}', this.value)"
+                  class="text-[11px] bg-white border border-slate-200 rounded-lg px-2 py-1 text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                  <option value="" ${!item.sprintId ? 'selected' : ''}>Move to Backlog</option>
+                  ${projSprints.map(s => `<option value="${s.id}" ${item.sprintId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+                </select>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      };
+
+      const backlogItems = items.filter(i => !i.sprintId);
+
+      return `
+        <div class="space-y-4 fade-in">
+          <!-- Filter Bar -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center gap-3">
+            <input type="text" value="${escapeHtml(state.filters.search)}" oninput="window.updateFilter('search', this.value)"
+              placeholder="Search by key or title..."
+              class="flex-1 min-w-[180px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <select onchange="window.updateFilter('typeId', this.value)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+              <option value="">All Work Item Types</option>
+              ${state.itemTypes.map(t => `<option value="${t.id}" ${state.filters.typeId === t.id ? 'selected' : ''}>${escapeHtml(t.icon)} ${escapeHtml(t.name)}</option>`).join('')}
+            </select>
+            <select onchange="window.updateFilter('statusId', this.value)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+              <option value="">All Statuses</option>
+              ${state.statuses.map(s => `<option value="${s.id}" ${state.filters.statusId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+            </select>
+          </div>
+
+          <!-- Sprint Sections -->
+          ${sprints.map(sp => {
+            const spItems = items.filter(i => i.sprintId === sp.id);
+            const collapsed = state.collapsedSections[sp.id];
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+                <div onclick="window.toggleSection('${sp.id}')" class="px-4 py-3.5 bg-slate-50/80 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-100/70 transition">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="text-xs text-slate-400">${collapsed ? '▶' : '▼'}</span>
+                    <h4 class="text-xs font-bold text-slate-900 truncate">${escapeHtml(sp.name)}</h4>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${sp.status === 'Active' ? 'bg-emerald-100 text-emerald-700' : sp.status === 'Completed' ? 'bg-slate-200 text-slate-700' : 'bg-indigo-100 text-indigo-700'}">${escapeHtml(sp.status)}</span>
+                    <span class="text-[11px] text-slate-500 hidden sm:inline">${escapeHtml(sp.startDate || '')} – ${escapeHtml(sp.endDate || '')}</span>
+                  </div>
+                  <span class="text-xs font-semibold text-slate-500 shrink-0">${spItems.length} items</span>
+                </div>
+                ${!collapsed ? (spItems.length ? spItems.map(renderRow).join('') : '<div class="px-4 py-6 text-center text-xs text-slate-400 border-t border-slate-100">No visible items in this sprint.</div>') : ''}
+              </div>
+            `;
+          }).join('')}
+
+          <!-- Backlog Section -->
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div onclick="window.toggleSection('BACKLOG')" class="px-4 py-3.5 bg-indigo-50/60 flex items-center justify-between gap-3 cursor-pointer">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xs text-indigo-500">${state.collapsedSections['BACKLOG'] ? '▶' : '▼'}</span>
+                <h4 class="text-xs font-bold text-indigo-950">Backlog (Unassigned to Sprint)</h4>
+              </div>
+              <span class="text-xs font-semibold text-indigo-700">${backlogItems.length} items</span>
+            </div>
+            ${!state.collapsedSections['BACKLOG'] ? (backlogItems.length ? backlogItems.map(renderRow).join('') : '<div class="px-4 py-6 text-center text-xs text-slate-400 border-t border-slate-100">Backlog is empty.</div>') : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 12. VIEW 4: WORK ITEMS LIST (TABLE)
+    // =========================================================================
+    function renderListView() {
+      let items = getVisibleWorkItems();
+      if (state.filters.search) {
+        const q = state.filters.search.toLowerCase();
+        items = items.filter(i => i.title.toLowerCase().includes(q) || i.key.toLowerCase().includes(q));
+      }
+      if (state.filters.typeId) items = items.filter(i => i.typeId === state.filters.typeId);
+      if (state.filters.statusId) items = items.filter(i => i.statusId === state.filters.statusId);
+
+      return `
+        <div class="space-y-4 fade-in">
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap items-center gap-3">
+            <input type="text" value="${escapeHtml(state.filters.search)}" oninput="window.updateFilter('search', this.value)"
+              placeholder="Search work items..."
+              class="flex-1 min-w-[180px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <select onchange="window.updateFilter('typeId', this.value)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+              <option value="">All Types</option>
+              ${state.itemTypes.map(t => `<option value="${t.id}" ${state.filters.typeId === t.id ? 'selected' : ''}>${escapeHtml(t.icon)} ${escapeHtml(t.name)}</option>`).join('')}
+            </select>
+            <select onchange="window.updateFilter('statusId', this.value)" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+              <option value="">All Statuses</option>
+              ${state.statuses.map(s => `<option value="${s.id}" ${state.filters.statusId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-xs">
+            <table class="w-full text-left border-collapse min-w-[760px]">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 px-4">Key</th>
+                  <th class="py-3 px-4">Type</th>
+                  <th class="py-3 px-4">Title</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4">Priority</th>
+                  <th class="py-3 px-4">Assignee</th>
+                  <th class="py-3 px-4">Sprint</th>
+                  <th class="py-3 px-4">Deadline</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${items.map(item => {
+                  const sp = state.sprints.find(s => s.id === item.sprintId);
+                  return `
+                    <tr onclick="window.openWorkItemModal('${item.id}')" class="hover:bg-slate-50 cursor-pointer transition">
+                      <td class="py-3 px-4 font-bold text-indigo-600 whitespace-nowrap">${escapeHtml(item.key)}</td>
+                      <td class="py-3 px-4 whitespace-nowrap">${renderTypeBadge(item.typeId)}</td>
+                      <td class="py-3 px-4 font-semibold text-slate-800 max-w-xs truncate">${escapeHtml(item.title)}</td>
+                      <td class="py-3 px-4 whitespace-nowrap">${renderStatusBadge(item.statusId)}</td>
+                      <td class="py-3 px-4 whitespace-nowrap">${renderPriorityBadge(item.priority)}</td>
+                      <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${escapeHtml(getUserName(item.assigneeId))}</td>
+                      <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${sp ? escapeHtml(sp.name) : '<span class="text-slate-400 italic">Backlog</span>'}</td>
+                      <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(item.deadline || '—')}</td>
+                    </tr>
+                  `;
+                }).join('')}
+                ${!items.length ? `<tr><td colspan="8" class="py-10 text-center text-slate-400">No matching work items found.</td></tr>` : ''}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 13. VIEW 5: SPRINT MANAGEMENT
+    // =========================================================================
+    function renderSprintsView() {
+      const sprints = getProjectSprints();
+      const canManage = hasPerm('canManageSprints');
+      return `
+        <div class="space-y-4 fade-in">
+          <div class="flex items-center justify-between">
+            <p class="text-xs text-slate-500">Showing ${sprints.length} sprint(s) in current scope.</p>
+            ${canManage ? `
+              <button onclick="window.openSprintModal()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-xs transition cursor-pointer">
+                + New Sprint
+              </button>
+            ` : ''}
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${sprints.map(s => {
+              const proj = state.projects.find(p => p.id === s.projectId);
+              const spItems = getVisibleWorkItems(s.projectId).filter(i => i.sprintId === s.id);
+              return `
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+                  <div>
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">${proj ? escapeHtml(proj.key) : 'PROJ'}</span>
+                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${s.status === 'Active' ? 'bg-emerald-100 text-emerald-700' : s.status === 'Completed' ? 'bg-slate-200 text-slate-700' : 'bg-amber-100 text-amber-700'}">${escapeHtml(s.status)}</span>
+                    </div>
+                    <h4 class="text-sm font-bold text-slate-900 mt-2.5">${escapeHtml(s.name)}</h4>
+                    <p class="text-xs text-slate-500 mt-1">📅 ${escapeHtml(s.startDate || 'TBD')} → ${escapeHtml(s.endDate || 'TBD')}</p>
+                    <p class="text-xs text-slate-600 mt-2.5">${escapeHtml(s.goal || 'No sprint goal defined.')}</p>
+                  </div>
+                  <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <span class="text-xs font-semibold text-slate-600">${spItems.length} visible items</span>
+                    <div class="flex items-center gap-2">
+                      <button onclick="window.selectBoardSprint('${s.id}'); window.setView('board');" class="text-xs font-semibold text-indigo-600 hover:underline">Open Board</button>
+                      ${canManage ? `
+                        <button onclick="window.openSprintModal('${s.id}')" class="text-xs font-semibold text-slate-600 hover:text-slate-900">Edit</button>
+                        <button onclick="window.deleteSprint('${s.id}')" class="text-xs font-semibold text-rose-600 hover:text-rose-800">Delete</button>
+                      ` : ''}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+            ${!sprints.length ? '<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-400">No sprints found.</div>' : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    window.openSprintModal = (sprintId = null) => {
+      const existing = sprintId ? state.sprints.find(s => s.id === sprintId) : null;
+      const accessibleProjects = getAccessibleProjects();
+      const defaultProjId = existing?.projectId || (state.selectedProjectId !== 'ALL' ? state.selectedProjectId : accessibleProjects[0]?.id);
+
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">${existing ? 'Edit Sprint' : 'Create New Sprint'}</h3>
+          <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+        </div>
+        <form id="sprint-form" class="p-6 space-y-4 overflow-y-auto">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Project</label>
+            <select name="projectId" required class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+              ${accessibleProjects.map(p => `<option value="${p.id}" ${p.id === defaultProjId ? 'selected' : ''}>[${escapeHtml(p.key)}] ${escapeHtml(p.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Sprint Name</label>
+            <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="e.g. Sprint 3 — Reporting" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Start Date</label>
+              <input type="date" name="startDate" required value="${escapeHtml(existing?.startDate || '')}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">End Date</label>
+              <input type="date" name="endDate" required value="${escapeHtml(existing?.endDate || '')}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+              <select name="status" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+                ${SPRINT_STATUSES.map(st => `<option value="${st}" ${(existing?.status || 'Planned') === st ? 'selected' : ''}>${st}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Sprint Goal</label>
+            <textarea name="goal" rows="3" placeholder="What should be achieved in this sprint?" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">${escapeHtml(existing?.goal || '')}</textarea>
+          </div>
+          <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <button type="button" onclick="window.closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl">Cancel</button>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl">Save Sprint</button>
+          </div>
+        </form>
+      `, 'max-w-lg');
+
+      document.getElementById('sprint-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const id = existing ? existing.id : uid('sp');
+        await saveRecord('sprints', id, {
+          projectId: fd.get('projectId'),
+          name: fd.get('name').trim(),
+          startDate: fd.get('startDate'),
+          endDate: fd.get('endDate'),
+          status: fd.get('status'),
+          goal: fd.get('goal').trim()
+        });
+        closeModal();
+        showToast(existing ? 'Sprint updated' : 'Sprint created', 'success');
+      };
+    };
+
+    window.deleteSprint = async (sprintId) => {
+      const ok = await showConfirm('Delete Sprint', 'Items inside this sprint will be moved back to the Backlog. Continue?');
+      if (!ok) return;
+      const affected = state.workItems.filter(i => i.sprintId === sprintId);
+      for (const item of affected) {
+        await updateRecord('workItems', item.id, { sprintId: '' });
+      }
+      await deleteRecord('sprints', sprintId);
+      showToast('Sprint deleted', 'info');
+    };
+
+    // =========================================================================
+    // 14. WORK ITEM CREATE / EDIT / VIEW MODAL (WITH DYNAMIC FIELDS & ATTACHMENTS)
+    // =========================================================================
+    let modalAttachments = [];
+
+    window.setActivityTab = (tab) => {
+      state.activeActivityTab = tab;
+      window.refreshOpenWorkItemActivity();
+    };
+
+    window.refreshOpenWorkItemActivity = () => {
+      const itemId = state.activeModalItemId;
+      if (!itemId) return;
+      const item = state.workItems.find(i => i.id === itemId);
+      const container = document.getElementById('wi-activity-stream');
+      const metaEl = document.getElementById('wi-last-updated-meta');
+      const tabAll = document.getElementById('tab-act-all');
+      const tabComments = document.getElementById('tab-act-comments');
+      const tabLogs = document.getElementById('tab-act-logs');
+      if (!item || !container) return;
+
+      if (metaEl) {
+        metaEl.textContent = item.updatedAt
+          ? `Last updated by ${item.updatedByName || 'System'} at ${formatTimestamp(item.updatedAt)}`
+          : `Created ${formatTimestamp(item.createdAt)}`;
+      }
+
+      const comments = item.comments || [];
+      const logs = item.activityLog || [];
+
+      if (tabAll) tabAll.className = `px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${state.activeActivityTab === 'all' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}`;
+      if (tabComments) {
+        tabComments.className = `px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${state.activeActivityTab === 'comments' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}`;
+        tabComments.textContent = `Comments (${comments.length})`;
+      }
+      if (tabLogs) {
+        tabLogs.className = `px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${state.activeActivityTab === 'logs' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}`;
+        tabLogs.textContent = `History / Logs (${logs.length})`;
+      }
+
+      let entries = [];
+      if (state.activeActivityTab === 'all' || state.activeActivityTab === 'comments') {
+        entries.push(...comments.map(c => ({ ...c, _kind: 'comment', _ts: c.createdAt || 0 })));
+      }
+      if (state.activeActivityTab === 'all' || state.activeActivityTab === 'logs') {
+        entries.push(...logs.map(l => ({ ...l, _kind: 'log', _ts: l.timestamp || 0 })));
+      }
+      entries.sort((a, b) => b._ts - a._ts);
+
+      if (!entries.length) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 italic">No activity recorded yet.</p>`;
+        return;
+      }
+
+      container.innerHTML = entries.map(entry => {
+        if (entry._kind === 'comment') {
+          const initials = (entry.authorName || 'U').split(' ').map(s => s[0]).join('').slice(0, 2).toUpperCase();
+          const isOwner = entry.authorId === state.currentUser?.id;
+          const canDel = isOwner || isAdmin();
+          const isEditing = state.editingCommentId === entry.id;
+          return `
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-2xs">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 font-bold text-[11px] flex items-center justify-center shrink-0">${escapeHtml(initials)}</div>
+                  <div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-xs font-bold text-slate-900">${escapeHtml(entry.authorName)}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">${escapeHtml(entry.authorRole || 'User')}</span>
+                      <span class="text-[10px] text-slate-400">${formatTimestamp(entry.createdAt)}</span>
+                      ${entry.edited ? '<span class="text-[10px] text-slate-400 italic">(edited)</span>' : ''}
+                    </div>
+                  </div>
+                </div>
+                ${!isEditing ? `
+                  <div class="flex items-center gap-2 shrink-0">
+                    ${isOwner ? `<button type="button" onclick="window.startEditComment('${entry.id}')" class="text-[11px] font-semibold text-indigo-600 hover:underline">Edit</button>` : ''}
+                    ${canDel ? `<button type="button" onclick="window.deleteComment('${item.id}', '${entry.id}')" class="text-[11px] font-semibold text-rose-600 hover:underline">Delete</button>` : ''}
+                  </div>
+                ` : ''}
+              </div>
+              ${isEditing ? `
+                <div class="mt-2.5 space-y-2">
+                  <textarea id="edit-comment-input-${entry.id}" rows="2" class="w-full border border-indigo-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">${escapeHtml(entry.text)}</textarea>
+                  <div class="flex justify-end gap-2">
+                    <button type="button" onclick="window.cancelEditComment()" class="px-2.5 py-1 text-[11px] font-semibold text-slate-600 bg-slate-100 rounded-lg">Cancel</button>
+                    <button type="button" onclick="window.saveEditComment('${item.id}', '${entry.id}')" class="px-2.5 py-1 text-[11px] font-semibold text-white bg-indigo-600 rounded-lg">Save</button>
+                  </div>
+                </div>
+              ` : `<p class="text-xs text-slate-700 mt-2 whitespace-pre-wrap leading-relaxed">${escapeHtml(entry.text)}</p>`}
+            </div>
+          `;
+        } else {
+          // Audit log entry
+          return `
+            <div class="flex items-start gap-2.5 px-3 py-2 rounded-xl bg-slate-100/80 border border-slate-200/70 text-xs">
+              <span class="text-slate-400 mt-0.5">🕒</span>
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-bold text-slate-800">${escapeHtml(entry.actorName)}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500 font-medium">${escapeHtml(entry.actorRole || 'User')}</span>
+                  <span class="text-slate-600">${escapeHtml(entry.details || entry.action)}</span>
+                </div>
+                ${entry.field ? `
+                  <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span class="font-semibold text-slate-700">${escapeHtml(entry.field)}:</span>
+                    <span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 line-through">${escapeHtml(entry.oldValue || 'Empty')}</span>
+                    <span class="text-slate-400">→</span>
+                    <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">${escapeHtml(entry.newValue || 'Empty')}</span>
+                  </div>
+                ` : ''}
+                <p class="text-[10px] text-slate-400 mt-1">${formatTimestamp(entry.timestamp)}</p>
+              </div>
+            </div>
+          `;
+        }
+      }).join('');
+    };
+
+    window.postComment = async (itemId) => {
+      const input = document.getElementById('wi-new-comment-input');
+      const text = (input?.value || '').trim();
+      if (!text) return;
+      const item = state.workItems.find(i => i.id === itemId);
+      if (!item) return;
+      const actor = getActorInfo();
+      const newComment = {
+        id: uid('cmt'),
+        authorId: actor.actorId,
+        authorName: actor.actorName,
+        authorRole: actor.actorRole,
+        text,
+        createdAt: Date.now(),
+        edited: false
+      };
+      const logEntry = createActivityEntry('comment_added', 'Added a comment');
+      input.value = '';
+      await updateRecord('workItems', itemId, {
+        comments: [...(item.comments || []), newComment],
+        activityLog: [...(item.activityLog || []), logEntry],
+        updatedAt: Date.now(),
+        updatedByName: actor.actorName
+      });
+      window.refreshOpenWorkItemActivity();
+      showToast('Comment posted', 'success');
+    };
+
+    window.startEditComment = (commentId) => {
+      state.editingCommentId = commentId;
+      window.refreshOpenWorkItemActivity();
+    };
+
+    window.cancelEditComment = () => {
+      state.editingCommentId = null;
+      window.refreshOpenWorkItemActivity();
+    };
+
+    window.saveEditComment = async (itemId, commentId) => {
+      const input = document.getElementById(`edit-comment-input-${commentId}`);
+      const newText = (input?.value || '').trim();
+      if (!newText) return;
+      const item = state.workItems.find(i => i.id === itemId);
+      if (!item) return;
+      const comments = (item.comments || []).map(c =>
+        c.id === commentId ? { ...c, text: newText, edited: true, updatedAt: Date.now() } : c
+      );
+      const logEntry = createActivityEntry('comment_edited', 'Edited a comment');
+      state.editingCommentId = null;
+      await updateRecord('workItems', itemId, {
+        comments,
+        activityLog: [...(item.activityLog || []), logEntry],
+        updatedAt: Date.now(),
+        updatedByName: getActorInfo().actorName
+      });
+      window.refreshOpenWorkItemActivity();
+      showToast('Comment updated', 'success');
+    };
+
+    window.deleteComment = async (itemId, commentId) => {
+      const ok = await showConfirm('Delete Comment', 'Are you sure you want to delete this comment?');
+      if (!ok) return;
+      const item = state.workItems.find(i => i.id === itemId);
+      if (!item) return;
+      const comments = (item.comments || []).filter(c => c.id !== commentId);
+      const logEntry = createActivityEntry('comment_deleted', 'Deleted a comment');
+      await updateRecord('workItems', itemId, {
+        comments,
+        activityLog: [...(item.activityLog || []), logEntry],
+        updatedAt: Date.now(),
+        updatedByName: getActorInfo().actorName
+      });
+      window.refreshOpenWorkItemActivity();
+      showToast('Comment deleted', 'info');
+    };
+
+    window.openWorkItemModal = (itemId = null) => {
+      state.activeModalItemId = itemId;
+      state.activeActivityTab = 'all';
+      state.editingCommentId = null;
+      const existing = itemId ? state.workItems.find(i => i.id === itemId) : null;
+      const canEdit = existing ? hasPerm('canEdit') : hasPerm('canCreate');
+      const canDelete = existing && hasPerm('canDelete');
+      const accessibleProjects = getAccessibleProjects();
+
+      const initialProjId = existing?.projectId || (state.selectedProjectId !== 'ALL' ? state.selectedProjectId : accessibleProjects[0]?.id);
+      const initialTypeId = existing?.typeId || state.itemTypes[0]?.id;
+      const initialStatusId = existing?.statusId || state.statuses[0]?.id;
+      modalAttachments = existing?.attachments ? JSON.parse(JSON.stringify(existing.attachments)) : [];
+
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+          <div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">${existing ? escapeHtml(existing.key) : 'NEW ITEM'}</span>
+              <h3 class="text-base font-bold text-slate-900">${existing ? 'Work Item Details' : 'Create Work Item'}</h3>
+            </div>
+            ${existing ? `<p id="wi-last-updated-meta" class="text-[11px] text-slate-500 mt-1"></p>` : ''}
+          </div>
+          <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+        </div>
+
+        <form id="work-item-form" class="p-6 space-y-5 overflow-y-auto flex-1">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Project</label>
+              <select id="wi-project" name="projectId" ${existing || !canEdit ? 'disabled' : ''} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100">
+                ${accessibleProjects.map(p => `<option value="${p.id}" ${p.id === initialProjId ? 'selected' : ''}>[${escapeHtml(p.key)}] ${escapeHtml(p.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Work Item Type</label>
+              <select id="wi-type" name="typeId" ${!canEdit ? 'disabled' : ''} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100">
+                ${state.itemTypes.map(t => `<option value="${t.id}" ${t.id === initialTypeId ? 'selected' : ''}>${escapeHtml(t.icon)} ${escapeHtml(t.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+              <select name="statusId" ${!canEdit ? 'disabled' : ''} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100">
+                ${state.statuses.map(s => `<option value="${s.id}" ${s.id === initialStatusId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Title *</label>
+            <input name="title" required ${!canEdit ? 'disabled' : ''} value="${escapeHtml(existing?.title || '')}" placeholder="Concise summary of the work item"
+              class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium disabled:bg-slate-100" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Assignee</label>
+              <select id="wi-assignee" name="assigneeId" ${!canEdit ? 'disabled' : ''} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Sprint</label>
+              <select id="wi-sprint" name="sprintId" ${!canEdit ? 'disabled' : ''} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Priority</label>
+              <select name="priority" ${!canEdit ? 'disabled' : ''} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100">
+                ${PRIORITIES.map(p => `<option value="${p}" ${(existing?.priority || 'Medium') === p ? 'selected' : ''}>${p}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Deadline</label>
+              <input type="date" name="deadline" ${!canEdit ? 'disabled' : ''} value="${escapeHtml(existing?.deadline || '')}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs disabled:bg-slate-100" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Description</label>
+            <textarea name="description" rows="3" ${!canEdit ? 'disabled' : ''} placeholder="Detailed description..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs disabled:bg-slate-100">${escapeHtml(existing?.description || '')}</textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Details / Notes</label>
+            <textarea name="details" rows="2" ${!canEdit ? 'disabled' : ''} placeholder="Implementation notes, links, or comments..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs disabled:bg-slate-100">${escapeHtml(existing?.details || '')}</textarea>
+          </div>
+
+          <!-- Dynamic Custom Fields Container -->
+          <div id="wi-custom-fields-wrap" class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3"></div>
+
+          <!-- Supporting Attachments -->
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-xs font-bold text-slate-800">Supporting Attachments</h4>
+                <p class="text-[11px] text-slate-500">Images, PDF, Word (.doc/.docx), Excel (.xls/.xlsx). Max 700 KB per file for cloud sync.</p>
+              </div>
+              ${canEdit ? `
+                <label class="px-3 py-1.5 bg-white border border-slate-300 hover:border-indigo-400 text-xs font-semibold text-slate-700 rounded-lg cursor-pointer transition">
+                  + Upload Files
+                  <input id="wi-file-input" type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" class="hidden" />
+                </label>
+              ` : ''}
+            </div>
+            <div id="wi-attachments-list" class="space-y-2"></div>
+          </div>
+
+          ${existing ? `
+            <!-- Activity & Comments Section -->
+            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-xs font-bold text-slate-800">Activity & Comments</h4>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="tab-act-all" onclick="window.setActivityTab('all')" class="px-3 py-1.5 rounded-lg text-xs font-semibold">All Activity</button>
+                  <button type="button" id="tab-act-comments" onclick="window.setActivityTab('comments')" class="px-3 py-1.5 rounded-lg text-xs font-semibold">Comments</button>
+                  <button type="button" id="tab-act-logs" onclick="window.setActivityTab('logs')" class="px-3 py-1.5 rounded-lg text-xs font-semibold">History / Logs</button>
+                </div>
+              </div>
+
+              <!-- Comment Composer -->
+              <div class="flex flex-col sm:flex-row gap-2">
+                <textarea id="wi-new-comment-input" rows="2" placeholder="Write a comment... (updates sync in real time to all users)"
+                  class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                <button type="button" onclick="window.postComment('${existing.id}')"
+                  class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl self-end sm:self-stretch shrink-0 cursor-pointer transition">
+                  Post Comment
+                </button>
+              </div>
+
+              <!-- Chronological Stream -->
+              <div id="wi-activity-stream" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
+            </div>
+          ` : ''}
+
+          <div class="pt-3 border-t border-slate-200 flex items-center justify-between gap-3">
+            <div>
+              ${canDelete ? `<button type="button" id="wi-delete-btn" class="px-3.5 py-2 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition">Delete Item</button>` : ''}
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="window.closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">Close</button>
+              ${canEdit ? `<button type="submit" class="px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs">Save Work Item</button>` : ''}
+            </div>
+          </div>
+        </form>
+      `);
+
+      const populateProjectDependents = (projId) => {
+        const proj = state.projects.find(p => p.id === projId);
+        const members = state.users.filter(u => (proj?.memberIds || []).includes(u.id));
+        const assigneeSel = document.getElementById('wi-assignee');
+        const defaultAssignee = existing ? existing.assigneeId : (!isAdmin() ? state.currentUser.id : (members[0]?.id || ''));
+        assigneeSel.innerHTML = `<option value="">Unassigned</option>` +
+          members.map(u => `<option value="${u.id}" ${u.id === defaultAssignee ? 'selected' : ''}>${escapeHtml(u.fullName || u.username)} (${escapeHtml(u.role)})</option>`).join('');
+
+        const projSprints = state.sprints.filter(s => s.projectId === projId);
+        const sprintSel = document.getElementById('wi-sprint');
+        sprintSel.innerHTML = `<option value="">Backlog (No Sprint)</option>` +
+          projSprints.map(s => `<option value="${s.id}" ${s.id === (existing?.sprintId || '') ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('');
+      };
+
+      const renderCustomFields = (typeId) => {
+        const wrap = document.getElementById('wi-custom-fields-wrap');
+        const typeObj = state.itemTypes.find(t => t.id === typeId);
+        const fields = typeObj?.customFields || [];
+        if (!fields.length) {
+          wrap.classList.add('hidden');
+          wrap.innerHTML = '';
+          return;
+        }
+        wrap.classList.remove('hidden');
+        const vals = existing?.customValues || {};
+        wrap.innerHTML = `
+          <h4 class="text-xs font-bold text-slate-800">${escapeHtml(typeObj.icon)} ${escapeHtml(typeObj.name)} — Custom Fields</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${fields.map(f => {
+              const val = vals[f.id] ?? '';
+              const req = f.required ? 'required' : '';
+              const dis = !canEdit ? 'disabled' : '';
+              let inputHtml = '';
+              if (f.type === 'Textarea') {
+                inputHtml = `<textarea name="cf_${f.id}" rows="2" ${req} ${dis} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100">${escapeHtml(val)}</textarea>`;
+              } else if (f.type === 'Number') {
+                inputHtml = `<input type="number" step="any" name="cf_${f.id}" value="${escapeHtml(val)}" ${req} ${dis} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100" />`;
+              } else if (f.type === 'Date') {
+                inputHtml = `<input type="date" name="cf_${f.id}" value="${escapeHtml(val)}" ${req} ${dis} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100" />`;
+              } else if (f.type === 'Dropdown') {
+                inputHtml = `<select name="cf_${f.id}" ${req} ${dis} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100">
+                  <option value="">Select...</option>
+                  ${(f.options || []).map(o => `<option value="${escapeHtml(o)}" ${val === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
+                </select>`;
+              } else if (f.type === 'Checkbox') {
+                inputHtml = `<label class="inline-flex items-center gap-2 mt-1 text-xs text-slate-700"><input type="checkbox" name="cf_${f.id}" ${val ? 'checked' : ''} ${dis} class="rounded border-slate-300 text-indigo-600" /> Yes</label>`;
+              } else {
+                inputHtml = `<input type="text" name="cf_${f.id}" value="${escapeHtml(val)}" ${req} ${dis} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100" />`;
+              }
+              return `
+                <div class="${f.type === 'Textarea' ? 'sm:col-span-2' : ''}">
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">${escapeHtml(f.label)} ${f.required ? '<span class="text-rose-500">*</span>' : ''}</label>
+                  ${inputHtml}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      };
+
+      const renderAttachmentsList = () => {
+        const listEl = document.getElementById('wi-attachments-list');
+        if (!modalAttachments.length) {
+          listEl.innerHTML = `<p class="text-[11px] text-slate-400 italic">No files attached yet.</p>`;
+          return;
+        }
+        listEl.innerHTML = modalAttachments.map((att, idx) => {
+          const isImg = (att.type || '').startsWith('image/');
+          return `
+            <div class="flex items-center justify-between gap-3 bg-white p-2.5 rounded-xl border border-slate-200">
+              <div class="flex items-center gap-3 min-w-0">
+                ${isImg
+                  ? `<img src="${att.data}" onclick="window.openLightbox('${att.data}', '${escapeHtml(att.name)}')" class="w-10 h-10 rounded-lg object-cover border border-slate-200 cursor-pointer shrink-0" />`
+                  : `<div class="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg shrink-0">📄</div>`
+                }
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(att.name)}</p>
+                  <p class="text-[10px] text-slate-400">${formatFileSize(att.size)}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <a href="${att.data}" download="${escapeHtml(att.name)}" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold">Download</a>
+                ${canEdit ? `<button type="button" onclick="window.removeModalAttachment(${idx})" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded-lg text-[11px] font-semibold">Remove</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      };
+
+      window.removeModalAttachment = (idx) => {
+        modalAttachments.splice(idx, 1);
+        renderAttachmentsList();
+      };
+
+      populateProjectDependents(initialProjId);
+      renderCustomFields(initialTypeId);
+      renderAttachmentsList();
+      if (existing) window.refreshOpenWorkItemActivity();
+
+      document.getElementById('wi-project').onchange = (e) => populateProjectDependents(e.target.value);
+      document.getElementById('wi-type').onchange = (e) => renderCustomFields(e.target.value);
+
+      const fileInput = document.getElementById('wi-file-input');
+      if (fileInput) {
+        fileInput.onchange = async (e) => {
+          const files = Array.from(e.target.files || []);
+          for (const file of files) {
+            if (file.size > 700 * 1024) {
+              showToast(`"${file.name}" exceeds 700 KB cloud limit.`, 'warning');
+              continue;
+            }
+            const dataUrl = await new Promise((res, rej) => {
+              const reader = new FileReader();
+              reader.onload = () => res(reader.result);
+              reader.onerror = rej;
+              reader.readAsDataURL(file);
+            });
+            modalAttachments.push({ name: file.name, type: file.type, size: file.size, data: dataUrl });
+          }
+          fileInput.value = '';
+          renderAttachmentsList();
+        };
+      }
+
+      if (canDelete) {
+        document.getElementById('wi-delete-btn').onclick = async () => {
+          const ok = await showConfirm('Delete Work Item', `Are you sure you want to delete ${existing.key}?`);
+          if (!ok) return;
+          await deleteRecord('workItems', existing.id);
+          closeModal();
+          showToast(`${existing.key} deleted`, 'info');
+        };
+      }
+
+      document.getElementById('work-item-form').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!canEdit) return;
+        const fd = new FormData(e.target);
+        const projId = existing ? existing.projectId : fd.get('projectId');
+        const typeId = fd.get('typeId');
+        const typeObj = state.itemTypes.find(t => t.id === typeId);
+
+        const customValues = {};
+        (typeObj?.customFields || []).forEach(f => {
+          if (f.type === 'Checkbox') {
+            customValues[f.id] = fd.get(`cf_${f.id}`) === 'on';
+          } else {
+            customValues[f.id] = fd.get(`cf_${f.id}`) || '';
+          }
+        });
+
+        let itemKey = existing?.key;
+        if (!existing) {
+          const proj = state.projects.find(p => p.id === projId);
+          const seq = proj?.nextSeq || (state.workItems.filter(i => i.projectId === projId).length + 1);
+          itemKey = `${proj?.key || 'ITEM'}-${seq}`;
+          if (proj) await updateRecord('projects', proj.id, { nextSeq: seq + 1 });
+        }
+
+        const id = existing ? existing.id : uid('wi');
+        const newStatusId = fd.get('statusId');
+        const newTitle = fd.get('title').trim();
+        const newAssigneeId = fd.get('assigneeId');
+        const newSprintId = fd.get('sprintId');
+        const newPriority = fd.get('priority');
+        const newDeadline = fd.get('deadline');
+        const newDescription = fd.get('description').trim();
+        const newDetails = fd.get('details').trim();
+
+        const newLogs = [...(existing?.activityLog || [])];
+        if (!existing) {
+          newLogs.push(createActivityEntry('created', `Created work item ${itemKey}`));
+        } else {
+          const checkDiff = (label, oldVal, newVal) => {
+            if ((oldVal || '') !== (newVal || '')) {
+              newLogs.push(createActivityEntry('field_changed', `Updated ${label}`, {
+                field: label, oldValue: oldVal || 'Empty', newValue: newVal || 'Empty'
+              }));
+            }
+          };
+          checkDiff('Title', existing.title, newTitle);
+          checkDiff('Type', state.itemTypes.find(t => t.id === existing.typeId)?.name, state.itemTypes.find(t => t.id === typeId)?.name);
+          checkDiff('Status', state.statuses.find(s => s.id === existing.statusId)?.name, state.statuses.find(s => s.id === newStatusId)?.name);
+          checkDiff('Assignee', getUserName(existing.assigneeId), getUserName(newAssigneeId));
+          checkDiff('Sprint', state.sprints.find(s => s.id === existing.sprintId)?.name || 'Backlog', state.sprints.find(s => s.id === newSprintId)?.name || 'Backlog');
+          checkDiff('Priority', existing.priority, newPriority);
+          checkDiff('Deadline', existing.deadline, newDeadline);
+          checkDiff('Description', existing.description, newDescription);
+          checkDiff('Details', existing.details, newDetails);
+
+          // Custom fields diff
+          (typeObj?.customFields || []).forEach(f => {
+            const oldCv = existing.customValues?.[f.id];
+            const newCv = customValues[f.id];
+            if (String(oldCv ?? '') !== String(newCv ?? '')) {
+              newLogs.push(createActivityEntry('field_changed', `Updated ${f.label}`, {
+                field: f.label, oldValue: String(oldCv ?? 'Empty'), newValue: String(newCv ?? 'Empty')
+              }));
+            }
+          });
+
+          // Attachments diff
+          const oldNames = new Set((existing.attachments || []).map(a => a.name));
+          const newNames = new Set(modalAttachments.map(a => a.name));
+          modalAttachments.forEach(a => {
+            if (!oldNames.has(a.name)) newLogs.push(createActivityEntry('attachment_added', `Uploaded attachment "${a.name}"`));
+          });
+          (existing.attachments || []).forEach(a => {
+            if (!newNames.has(a.name)) newLogs.push(createActivityEntry('attachment_removed', `Removed attachment "${a.name}"`));
+          });
+        }
+
+        await saveRecord('workItems', id, {
+          key: itemKey,
+          projectId: projId,
+          typeId,
+          statusId: newStatusId,
+          title: newTitle,
+          assigneeId: newAssigneeId,
+          sprintId: newSprintId,
+          priority: newPriority,
+          deadline: newDeadline,
+          description: newDescription,
+          details: newDetails,
+          customValues,
+          attachments: modalAttachments,
+          comments: existing?.comments || [],
+          activityLog: newLogs,
+          createdAt: existing?.createdAt || Date.now(),
+          updatedAt: Date.now(),
+          updatedByName: getActorInfo().actorName
+        });
+
+        closeModal();
+        showToast(existing ? `${itemKey} updated` : `${itemKey} created`, 'success');
+      };
+    };
+
+    // =========================================================================
+    // 15. VIEW 6: COMPREHENSIVE ADMIN PANEL (4 TABS)
+    // =========================================================================
+    window.setAdminTab = (tab) => {
+      state.adminTab = tab;
+      renderApp();
+    };
+
+    function renderAdminView() {
+      const tabs = [
+        { id: 'users', label: '👥 Users & Roles' },
+        { id: 'types', label: '🧩 Work Item Types & Fields' },
+        { id: 'statuses', label: '🔄 Workflow Statuses' },
+        { id: 'projects', label: '📁 Projects' }
+      ];
+
+      let content = '';
+      if (state.adminTab === 'users') content = renderAdminUsersTab();
+      else if (state.adminTab === 'types') content = renderAdminTypesTab();
+      else if (state.adminTab === 'statuses') content = renderAdminStatusesTab();
+      else if (state.adminTab === 'projects') content = renderAdminProjectsTab();
+
+      return `
+        <div class="space-y-5 fade-in">
+          <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+            ${tabs.map(t => `
+              <button onclick="window.setAdminTab('${t.id}')"
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${state.adminTab === t.id ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
+                ${t.label}
+              </button>
+            `).join('')}
+          </div>
+          ${content}
+        </div>
+      `;
+    }
+
+    // --- ADMIN TAB 1: USERS & ROLES ---
+    function renderAdminUsersTab() {
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">User Accounts & Permissions</h3>
+              <p class="text-xs text-slate-500">Configure preset login credentials, roles, and project access.</p>
+            </div>
+            <button onclick="window.openUserModal()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl cursor-pointer">+ Add User</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[720px]">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                  <th class="py-3 px-4">Name / Username</th>
+                  <th class="py-3 px-4">Role</th>
+                  <th class="py-3 px-4">Permissions</th>
+                  <th class="py-3 px-4">Assigned Projects</th>
+                  <th class="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                ${state.users.map(u => {
+                  const userProjs = state.projects.filter(p => (p.memberIds || []).includes(u.id));
+                  const perms = u.permissions || {};
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="py-3 px-4">
+                        <p class="font-bold text-slate-900">${escapeHtml(u.fullName || u.username)}</p>
+                        <p class="text-[11px] text-slate-400">@${escapeHtml(u.username)}</p>
+                      </td>
+                      <td class="py-3 px-4">
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${u.role === 'Admin' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-700'}">${escapeHtml(u.role)}</span>
+                      </td>
+                      <td class="py-3 px-4">
+                        <div class="flex flex-wrap gap-1">
+                          ${u.role === 'Admin' ? '<span class="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded font-semibold">Full Access</span>' : `
+                            ${perms.canCreate ? '<span class="text-[10px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded">Create</span>' : ''}
+                            ${perms.canEdit ? '<span class="text-[10px] bg-sky-50 text-sky-700 px-1.5 py-0.5 rounded">Edit</span>' : ''}
+                            ${perms.canDelete ? '<span class="text-[10px] bg-rose-50 text-rose-700 px-1.5 py-0.5 rounded">Delete</span>' : ''}
+                            ${perms.canManageSprints ? '<span class="text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded">Sprints</span>' : ''}
+                          `}
+                        </div>
+                      </td>
+                      <td class="py-3 px-4">
+                        <div class="flex flex-wrap gap-1">
+                          ${u.role === 'Admin' ? '<span class="text-[11px] text-slate-500">All Projects</span>' : (userProjs.length ? userProjs.map(p => `<span class="text-[10px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">${escapeHtml(p.key)}</span>`).join('') : '<span class="text-slate-400 italic">None</span>')}
+                        </div>
+                      </td>
+                      <td class="py-3 px-4 text-right space-x-2">
+                        <button onclick="window.openUserModal('${u.id}')" class="text-indigo-600 font-semibold hover:underline">Edit</button>
+                        ${u.id !== state.currentUser.id ? `<button onclick="window.deleteUser('${u.id}')" class="text-rose-600 font-semibold hover:underline">Delete</button>` : ''}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    window.openUserModal = (userId = null) => {
+      if (!isAdmin()) {
+        showToast('Only Admins can create or modify users.', 'error');
+        return;
+      }
+      const existing = userId ? state.users.find(u => u.id === userId) : null;
+      const perms = existing?.permissions || { canCreate: true, canEdit: true, canDelete: false, canManageSprints: false };
+      const assignedProjIds = new Set(state.projects.filter(p => (p.memberIds || []).includes(userId)).map(p => p.id));
+
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">${existing ? 'Edit User' : 'Create New User'}</h3>
+          <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+        </div>
+        <form id="user-form" class="p-6 space-y-4 overflow-y-auto">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Full Name *</label>
+              <input name="fullName" required value="${escapeHtml(existing?.fullName || '')}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Role *</label>
+              <select name="role" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white">
+                ${ROLES.map(r => `<option value="${r}" ${(existing?.role || 'Developer') === r ? 'selected' : ''}>${r}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Username *</label>
+              <input name="username" required value="${escapeHtml(existing?.username || '')}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Password *</label>
+              <input name="password" required value="${escapeHtml(existing?.password || '')}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            </div>
+          </div>
+
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <label class="block text-xs font-bold text-slate-700 mb-2">Granular Permissions</label>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <label class="flex items-center gap-2"><input type="checkbox" name="canCreate" ${perms.canCreate ? 'checked' : ''} /> Can Create Items</label>
+              <label class="flex items-center gap-2"><input type="checkbox" name="canEdit" ${perms.canEdit ? 'checked' : ''} /> Can Edit Items</label>
+              <label class="flex items-center gap-2"><input type="checkbox" name="canDelete" ${perms.canDelete ? 'checked' : ''} /> Can Delete Items</label>
+              <label class="flex items-center gap-2"><input type="checkbox" name="canManageSprints" ${perms.canManageSprints ? 'checked' : ''} /> Can Manage Sprints</label>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <label class="block text-xs font-bold text-slate-700 mb-2">Assign to Projects</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              ${state.projects.map(p => `
+                <label class="flex items-center gap-2">
+                  <input type="checkbox" name="projIds" value="${p.id}" ${assignedProjIds.has(p.id) ? 'checked' : ''} />
+                  <span>[${escapeHtml(p.key)}] ${escapeHtml(p.name)}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <button type="button" onclick="window.closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl">Cancel</button>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl">Save User</button>
+          </div>
+        </form>
+      `, 'max-w-lg');
+
+      document.getElementById('user-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const username = fd.get('username').trim();
+        if (state.users.some(u => u.username === username && u.id !== existing?.id)) {
+          showToast('Username already exists!', 'error');
+          return;
+        }
+        const id = existing ? existing.id : uid('u');
+        await saveRecord('users', id, {
+          fullName: fd.get('fullName').trim(),
+          username,
+          password: fd.get('password'),
+          role: fd.get('role'),
+          permissions: {
+            canCreate: fd.get('canCreate') === 'on',
+            canEdit: fd.get('canEdit') === 'on',
+            canDelete: fd.get('canDelete') === 'on',
+            canManageSprints: fd.get('canManageSprints') === 'on'
+          }
+        });
+
+        // Sync project memberships
+        const selectedProjIds = new Set(fd.getAll('projIds'));
+        for (const p of state.projects) {
+          const members = new Set(p.memberIds || []);
+          const had = members.has(id);
+          const shouldHave = selectedProjIds.has(p.id);
+          if (had !== shouldHave) {
+            if (shouldHave) members.add(id); else members.delete(id);
+            await updateRecord('projects', p.id, { memberIds: Array.from(members) });
+          }
+        }
+        closeModal();
+        showToast(existing ? 'User updated' : 'User created', 'success');
+      };
+    };
+
+    window.deleteUser = async (userId) => {
+      if (!isAdmin()) {
+        showToast('Only Admins can delete users.', 'error');
+        return;
+      }
+      if (userId === state.currentUser?.id) {
+        showToast('You cannot delete your own active Admin account.', 'warning');
+        return;
+      }
+      const ok = await showConfirm('Delete User', 'Are you sure you want to remove this user account?');
+      if (!ok) return;
+      await deleteRecord('users', userId);
+      showToast('User deleted', 'info');
+    };
+
+    // --- ADMIN TAB 2: WORK ITEM TYPES & CUSTOM FIELDS ---
+    window.selectAdminType = (typeId) => {
+      state.selectedTypeIdForAdmin = typeId;
+      renderApp();
+    };
+
+    function renderAdminTypesTab() {
+      if (!state.selectedTypeIdForAdmin && state.itemTypes.length) {
+        state.selectedTypeIdForAdmin = state.itemTypes[0].id;
+      }
+      const selectedType = state.itemTypes.find(t => t.id === state.selectedTypeIdForAdmin) || state.itemTypes[0];
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- Left: Work Item Types List -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">Work Item Types</h3>
+              <button onclick="window.openTypeModal()" class="px-2.5 py-1.5 bg-indigo-600 text-white text-[11px] font-semibold rounded-lg cursor-pointer">+ New Type</button>
+            </div>
+            <div class="space-y-1.5">
+              ${state.itemTypes.map(t => {
+                const active = selectedType?.id === t.id;
+                return `
+                  <div onclick="window.selectAdminType('${t.id}')"
+                    class="p-2.5 rounded-xl border flex items-center justify-between cursor-pointer transition ${active ? 'bg-indigo-50 border-indigo-300' : 'bg-white border-slate-200 hover:bg-slate-50'}">
+                    <div class="flex items-center gap-2">
+                      <span>${escapeHtml(t.icon)}</span>
+                      <span class="text-xs font-bold text-slate-800">${escapeHtml(t.name)}</span>
+                      <span class="text-[10px] text-slate-400">(${(t.customFields || []).length} fields)</span>
+                    </div>
+                    <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+                      <button onclick="window.openTypeModal('${t.id}')" class="text-[11px] text-indigo-600 hover:underline">Edit</button>
+                      <button onclick="window.deleteItemType('${t.id}')" class="text-[11px] text-rose-600 hover:underline">Del</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Right: Custom Fields for Selected Type -->
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+            ${selectedType ? `
+              <div class="flex items-center justify-between pb-4 border-b border-slate-200">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">${escapeHtml(selectedType.icon)} ${escapeHtml(selectedType.name)} — Custom Fields</h3>
+                  <p class="text-xs text-slate-500">Fields added here automatically appear on all ${escapeHtml(selectedType.name)} work items.</p>
+                </div>
+                <button onclick="window.openCustomFieldModal('${selectedType.id}')" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl cursor-pointer">+ Add Field</button>
+              </div>
+              <div class="mt-4 space-y-2.5">
+                ${(selectedType.customFields || []).map(f => `
+                  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold text-slate-900">${escapeHtml(f.label)}</span>
+                        <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-semibold">${escapeHtml(f.type)}</span>
+                        ${f.required ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-semibold">Required</span>' : ''}
+                      </div>
+                      ${f.type === 'Dropdown' ? `<p class="text-[11px] text-slate-500 mt-1">Options: ${escapeHtml((f.options || []).join(', '))}</p>` : ''}
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <button onclick="window.openCustomFieldModal('${selectedType.id}', '${f.id}')" class="text-xs font-semibold text-indigo-600 hover:underline">Edit</button>
+                      <button onclick="window.deleteCustomField('${selectedType.id}', '${f.id}')" class="text-xs font-semibold text-rose-600 hover:underline">Delete</button>
+                    </div>
+                  </div>
+                `).join('')}
+                ${!(selectedType.customFields || []).length ? '<p class="text-xs text-slate-400 text-center py-8">No custom fields configured for this type yet.</p>' : ''}
+              </div>
+            ` : '<p class="text-xs text-slate-400">Select a Work Item Type.</p>'}
+          </div>
+        </div>
+      `;
+    }
+
+    window.openTypeModal = (typeId = null) => {
+      const existing = typeId ? state.itemTypes.find(t => t.id === typeId) : null;
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">${existing ? 'Edit Work Item Type' : 'Create Work Item Type'}</h3>
+          <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+        </div>
+        <form id="type-form" class="p-6 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Type Name *</label>
+            <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="e.g. Change Request" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Icon (Emoji)</label>
+              <input name="icon" required value="${escapeHtml(existing?.icon || '📌')}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Badge Color</label>
+              <select name="color" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white">
+                ${COLOR_PALETTE.map(c => `<option value="${c.name}" ${(existing?.color || 'Indigo') === c.name ? 'selected' : ''}>${c.name}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <button type="button" onclick="window.closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl">Cancel</button>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl">Save Type</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+
+      document.getElementById('type-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const id = existing ? existing.id : uid('type');
+        await saveRecord('itemTypes', id, {
+          name: fd.get('name').trim(),
+          icon: fd.get('icon').trim() || '📌',
+          color: fd.get('color'),
+          customFields: existing?.customFields || []
+        });
+        state.selectedTypeIdForAdmin = id;
+        closeModal();
+        showToast(existing ? 'Type updated' : 'Type created', 'success');
+      };
+    };
+
+    window.deleteItemType = async (typeId) => {
+      const ok = await showConfirm('Delete Work Item Type', 'Are you sure you want to delete this work item type?');
+      if (!ok) return;
+      await deleteRecord('itemTypes', typeId);
+      if (state.selectedTypeIdForAdmin === typeId) state.selectedTypeIdForAdmin = '';
+      showToast('Work Item Type deleted', 'info');
+    };
+
+    window.openCustomFieldModal = (typeId, fieldId = null) => {
+      const typeObj = state.itemTypes.find(t => t.id === typeId);
+      if (!typeObj) return;
+      const existing = fieldId ? (typeObj.customFields || []).find(f => f.id === fieldId) : null;
+
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">${existing ? 'Edit Custom Field' : 'Add Custom Field'} (${escapeHtml(typeObj.name)})</h3>
+          <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+        </div>
+        <form id="cf-form" class="p-6 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Field Label *</label>
+            <input name="label" required value="${escapeHtml(existing?.label || '')}" placeholder="e.g. Target Release" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Field Type</label>
+            <select id="cf-type-select" name="type" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white">
+              ${FIELD_TYPES.map(ft => `<option value="${ft}" ${(existing?.type || 'Text') === ft ? 'selected' : ''}>${ft}</option>`).join('')}
+            </select>
+          </div>
+          <div id="cf-options-wrap" class="${(existing?.type || 'Text') === 'Dropdown' ? '' : 'hidden'}">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Dropdown Options (comma-separated)</label>
+            <input name="options" value="${escapeHtml((existing?.options || []).join(', '))}" placeholder="Option A, Option B, Option C" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <label class="flex items-center gap-2 text-xs font-semibold text-slate-700">
+            <input type="checkbox" name="required" ${existing?.required ? 'checked' : ''} /> Required Field
+          </label>
+          <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <button type="button" onclick="window.closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl">Cancel</button>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl">Save Field</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+
+      document.getElementById('cf-type-select').onchange = (e) => {
+        document.getElementById('cf-options-wrap').classList.toggle('hidden', e.target.value !== 'Dropdown');
+      };
+
+      document.getElementById('cf-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const type = fd.get('type');
+        const options = type === 'Dropdown' ? fd.get('options').split(',').map(s => s.trim()).filter(Boolean) : [];
+        const newField = {
+          id: existing ? existing.id : uid('cf'),
+          label: fd.get('label').trim(),
+          type,
+          options,
+          required: fd.get('required') === 'on'
+        };
+        const fields = [...(typeObj.customFields || [])];
+        if (existing) {
+          const idx = fields.findIndex(f => f.id === existing.id);
+          fields[idx] = newField;
+        } else {
+          fields.push(newField);
+        }
+        await updateRecord('itemTypes', typeObj.id, { customFields: fields });
+        closeModal();
+        showToast('Custom field saved', 'success');
+      };
+    };
+
+    window.deleteCustomField = async (typeId, fieldId) => {
+      const typeObj = state.itemTypes.find(t => t.id === typeId);
+      if (!typeObj) return;
+      const ok = await showConfirm('Delete Custom Field', 'Remove this field from the work item type?');
+      if (!ok) return;
+      const fields = (typeObj.customFields || []).filter(f => f.id !== fieldId);
+      await updateRecord('itemTypes', typeId, { customFields: fields });
+      showToast('Custom field removed', 'info');
+    };
+
+    // --- ADMIN TAB 3: WORKFLOW STATUSES ---
+    function renderAdminStatusesTab() {
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs max-w-2xl">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Workflow Statuses</h3>
+              <p class="text-xs text-slate-500">Order determines Kanban board columns from left to right.</p>
+            </div>
+            <button onclick="window.openStatusModal()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl cursor-pointer">+ Add Status</button>
+          </div>
+          <div class="space-y-2">
+            ${state.statuses.map((st, idx) => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <span class="text-xs font-bold text-slate-400 w-5">${idx + 1}.</span>
+                  ${renderStatusBadge(st.id)}
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="window.moveStatus(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg disabled:opacity-40">↑</button>
+                  <button onclick="window.moveStatus(${idx}, 1)" ${idx === state.statuses.length - 1 ? 'disabled' : ''} class="px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg disabled:opacity-40">↓</button>
+                  <button onclick="window.openStatusModal('${st.id}')" class="text-xs font-semibold text-indigo-600 hover:underline">Edit</button>
+                  <button onclick="window.deleteStatus('${st.id}')" class="text-xs font-semibold text-rose-600 hover:underline">Delete</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    window.moveStatus = async (idx, dir) => {
+      const targetIdx = idx + dir;
+      if (targetIdx < 0 || targetIdx >= state.statuses.length) return;
+      const a = state.statuses[idx];
+      const b = state.statuses[targetIdx];
+      await updateRecord('statuses', a.id, { order: targetIdx });
+      await updateRecord('statuses', b.id, { order: idx });
+    };
+
+    window.openStatusModal = (statusId = null) => {
+      const existing = statusId ? state.statuses.find(s => s.id === statusId) : null;
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">${existing ? 'Edit Status' : 'Add Workflow Status'}</h3>
+          <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+        </div>
+        <form id="status-form" class="p-6 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Status Name *</label>
+            <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="e.g. QA Testing" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Color</label>
+            <select name="color" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white">
+              ${COLOR_PALETTE.map(c => `<option value="${c.name}" ${(existing?.color || 'Indigo') === c.name ? 'selected' : ''}>${c.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <button type="button" onclick="window.closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl">Cancel</button>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl">Save Status</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+
+      document.getElementById('status-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const id = existing ? existing.id : uid('st');
+        await saveRecord('statuses', id, {
+          name: fd.get('name').trim(),
+          color: fd.get('color'),
+          order: existing ? existing.order : state.statuses.length
+        });
+        closeModal();
+        showToast('Status saved', 'success');
+      };
+    };
+
+    window.deleteStatus = async (statusId) => {
+      if (state.statuses.length <= 1) {
+        showToast('At least one status is required.', 'warning');
+        return;
+      }
+      const ok = await showConfirm('Delete Status', 'Are you sure you want to delete this workflow status?');
+      if (!ok) return;
+      await deleteRecord('statuses', statusId);
+      showToast('Status deleted', 'info');
+    };
+
+    // --- ADMIN TAB 4: PROJECTS ---
+    function renderAdminProjectsTab() {
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Projects Management</h3>
+              <p class="text-xs text-slate-500">Create projects and assign team members.</p>
+            </div>
+            <button onclick="window.openProjectModal()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl cursor-pointer">+ New Project</button>
+          </div>
+          <div class="divide-y divide-slate-100">
+            ${state.projects.map(p => `
+              <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-xs">${escapeHtml(p.key)}</span>
+                    <h4 class="text-sm font-bold text-slate-900">${escapeHtml(p.name)}</h4>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-1">${escapeHtml(p.description || 'No description')}</p>
+                  <p class="text-[11px] text-slate-400 mt-1">Members: ${(p.memberIds || []).map(id => escapeHtml(getUserName(id))).join(', ') || 'None'}</p>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                  <button onclick="window.openProjectModal('${p.id}')" class="text-xs font-semibold text-indigo-600 hover:underline">Edit</button>
+                  <button onclick="window.deleteProject('${p.id}')" class="text-xs font-semibold text-rose-600 hover:underline">Delete</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    window.openProjectModal = (projId = null) => {
+      const existing = projId ? state.projects.find(p => p.id === projId) : null;
+      const memberSet = new Set(existing?.memberIds || [state.currentUser.id]);
+
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">${existing ? 'Edit Project' : 'Create Project'}</h3>
+          <button onclick="window.closeModal()" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
+        </div>
+        <form id="project-form" class="p-6 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Project Name *</label>
+              <input name="name" required value="${escapeHtml(existing?.name || '')}" placeholder="e.g. Customer Portal" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Key *</label>
+              <input name="key" required maxlength="8" value="${escapeHtml(existing?.key || '')}" placeholder="PORTAL" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs uppercase" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Description</label>
+            <textarea name="description" rows="2" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">${escapeHtml(existing?.description || '')}</textarea>
+          </div>
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <label class="block text-xs font-bold text-slate-700 mb-2">Assigned Users</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              ${state.users.map(u => `
+                <label class="flex items-center gap-2">
+                  <input type="checkbox" name="memberIds" value="${u.id}" ${memberSet.has(u.id) ? 'checked' : ''} />
+                  <span>${escapeHtml(u.fullName || u.username)} (${escapeHtml(u.role)})</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+          <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+            <button type="button" onclick="window.closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl">Cancel</button>
+            <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl">Save Project</button>
+          </div>
+        </form>
+      `, 'max-w-lg');
+
+      document.getElementById('project-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const id = existing ? existing.id : uid('proj');
+        await saveRecord('projects', id, {
+          name: fd.get('name').trim(),
+          key: fd.get('key').trim().toUpperCase(),
+          description: fd.get('description').trim(),
+          memberIds: fd.getAll('memberIds'),
+          nextSeq: existing?.nextSeq || 1
+        });
+        closeModal();
+        showToast(existing ? 'Project updated' : 'Project created', 'success');
+      };
+    };
+
+    window.deleteProject = async (projId) => {
+      const ok = await showConfirm('Delete Project', 'Are you sure you want to delete this project?');
+      if (!ok) return;
+      await deleteRecord('projects', projId);
+      if (state.selectedProjectId === projId) state.selectedProjectId = 'ALL';
+      showToast('Project deleted', 'info');
+    };
+
+    // Start application
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
