@@ -181,14 +181,14 @@
   </div>
 
   <!-- ==================== MODAL CONTAINER ==================== -->
-  <div id="modal-root" class="hidden fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+  <div id="modal-root" class="hidden fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
     <div id="modal-panel" class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden fade-in my-auto">
       <!-- Populated dynamically -->
     </div>
   </div>
 
   <!-- ==================== CONFIRMATION MODAL ==================== -->
-  <div id="confirm-root" class="hidden fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="confirm-root" class="hidden fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 fade-in">
       <h3 id="confirm-title" class="text-base font-bold text-slate-900">Confirm Action</h3>
       <p id="confirm-message" class="text-sm text-slate-600 mt-2"></p>
@@ -237,6 +237,15 @@
     const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
     const SPRINT_STATUSES = ['Planned', 'Active', 'Completed'];
     const FIELD_TYPES = ['Text', 'Textarea', 'Number', 'Date', 'Dropdown', 'Checkbox'];
+    const LINK_RELATIONS = [
+      { value: 'relates to', label: 'Relates to', inverse: 'relates to' },
+      { value: 'blocks', label: 'Blocks', inverse: 'is blocked by' },
+      { value: 'is blocked by', label: 'Is blocked by', inverse: 'blocks' },
+      { value: 'duplicates', label: 'Duplicates', inverse: 'is duplicated by' },
+      { value: 'is duplicated by', label: 'Is duplicated by', inverse: 'duplicates' },
+      { value: 'depends on', label: 'Depends on', inverse: 'is depended on by' },
+      { value: 'is depended on by', label: 'Is depended on by', inverse: 'depends on' }
+    ];
     const COLOR_PALETTE = [
       { name: 'Indigo', bg: 'bg-indigo-100', text: 'text-indigo-700', dot: 'bg-indigo-500', border: 'border-indigo-200' },
       { name: 'Rose', bg: 'bg-rose-100', text: 'text-rose-700', dot: 'bg-rose-500', border: 'border-rose-200' },
@@ -249,18 +258,17 @@
     ];
 
     const state = {
-      currentUser: null, // Logged-in app user object from `users`
-      activeView: 'dashboard', // dashboard | board | backlog | list | sprints | admin
-      adminTab: 'users', // users | types | statuses | projects
-      selectedProjectId: 'ALL', // 'ALL' (Admin only) or projectId
-      selectedSprintId: '', // Active sprint filter on Board
-      selectedTypeIdForAdmin: '', // Selected Work Item Type in Admin Tab 2
-      activeModalItemId: null, // Tracks currently open work item modal for live sync
-      activeActivityTab: 'all', // all | comments | logs
+      currentUser: null,
+      activeView: 'dashboard',
+      adminTab: 'users',
+      selectedProjectId: 'ALL',
+      selectedSprintId: '',
+      selectedTypeIdForAdmin: '',
+      activeModalItemId: null,
+      activeActivityTab: 'all',
       editingCommentId: null,
       filters: { search: '', typeId: '', statusId: '', sprintId: '' },
       collapsedSections: {},
-      // Live collections
       users: [],
       projects: [],
       sprints: [],
@@ -567,10 +575,10 @@
           id: 'wi_1', key: 'CORE-1', projectId: 'proj_core', typeId: 'type_epic',
           title: 'Enterprise SSO & Role-Based Access Overhaul',
           description: 'Unify identity management across all customer tenants with granular RBAC.',
-          statusId: 'st_inprog', assigneeId: 'u_admin', deadline: '2026-12-28',
-          sprintId: 'sp_core_1', priority: 'High',
+          statusId: 'st_inprog', assigneeId: 'u_admin', assigneeIds: ['u_admin'], deadline: '2026-12-28',
+          sprintId: 'sp_core_1', parentId: '', priority: 'High',
           details: 'Coordinate with security and compliance teams before rollout.',
-          customValues: { cf_quarter: 'Q4' }, attachments: [], createdAt: Date.now() - 86400000 * 6,
+          customValues: { cf_quarter: 'Q4' }, attachments: [], links: [], createdAt: Date.now() - 86400000 * 6,
           updatedAt: Date.now() - 86400000 * 2, updatedByName: 'Orivis Admin',
           comments: [
             { id: 'cmt_1', authorId: 'u_admin', authorName: 'Orivis Admin', authorRole: 'Admin', text: 'Kickoff completed with security team. Please track all dependent tasks under this epic.', createdAt: Date.now() - 86400000 * 2, edited: false }
@@ -583,10 +591,10 @@
           id: 'wi_2', key: 'CORE-2', projectId: 'proj_core', typeId: 'type_bug',
           title: 'Invoice PDF export fails when line items exceed 50',
           description: 'Memory timeout occurs in the PDF worker for large enterprise invoices.',
-          statusId: 'st_inprog', assigneeId: 'u_admin', deadline: '2026-12-14',
-          sprintId: 'sp_core_1', priority: 'Critical',
+          statusId: 'st_inprog', assigneeId: 'u_admin', assigneeIds: ['u_admin'], deadline: '2026-12-14',
+          sprintId: 'sp_core_1', parentId: '', priority: 'Critical',
           details: 'Reproducible in staging with tenant #402. Stack trace attached in logs.',
-          customValues: { cf_sev: 'Blocker', cf_env: 'Production' }, attachments: [], createdAt: Date.now() - 86400000 * 5,
+          customValues: { cf_sev: 'Blocker', cf_env: 'Production' }, attachments: [], links: [], createdAt: Date.now() - 86400000 * 5,
           updatedAt: Date.now() - 3600000 * 5, updatedByName: 'Orivis Admin',
           comments: [
             { id: 'cmt_2', authorId: 'u_admin', authorName: 'Orivis Admin', authorRole: 'Admin', text: 'Identified memory leak in the table pagination renderer. Streaming the PDF buffer fixes it.', createdAt: Date.now() - 3600000 * 5, edited: false }
@@ -600,50 +608,50 @@
           id: 'wi_3', key: 'CORE-3', projectId: 'proj_core', typeId: 'type_story',
           title: 'Add automated regression suite for checkout flow',
           description: 'Cover multi-currency tax calculation and coupon edge cases.',
-          statusId: 'st_review', assigneeId: 'u_admin', deadline: '2026-12-15',
-          sprintId: 'sp_core_1', priority: 'Medium',
+          statusId: 'st_review', assigneeId: 'u_admin', assigneeIds: ['u_admin'], deadline: '2026-12-15',
+          sprintId: 'sp_core_1', parentId: 'wi_1', priority: 'Medium',
           details: 'Run nightly on CI pipeline and post summary to QA channel.',
-          customValues: { cf_pts: '5', cf_ac: '100% pass rate across USD, EUR, INR currencies.' }, attachments: [], createdAt: Date.now() - 86400000 * 4,
+          customValues: { cf_pts: '5', cf_ac: '100% pass rate across USD, EUR, INR currencies.' }, attachments: [], links: [], createdAt: Date.now() - 86400000 * 4,
           comments: [], activityLog: []
         },
         {
           id: 'wi_4', key: 'CORE-4', projectId: 'proj_core', typeId: 'type_approval',
           title: 'SOC2 Type II Security Sign-off for Cloud Storage',
           description: 'Obtain formal CISO approval for new encrypted bucket architecture.',
-          statusId: 'st_todo', assigneeId: 'u_admin', deadline: '2026-12-20',
-          sprintId: 'sp_core_2', priority: 'High',
+          statusId: 'st_todo', assigneeId: 'u_admin', assigneeIds: ['u_admin'], deadline: '2026-12-20',
+          sprintId: 'sp_core_2', parentId: 'wi_1', priority: 'High',
           details: 'Review encryption-at-rest documentation and key rotation policy.',
-          customValues: { cf_approver: 'VP of Security', cf_signoff: false }, attachments: [], createdAt: Date.now() - 86400000 * 3,
+          customValues: { cf_approver: 'VP of Security', cf_signoff: false }, attachments: [], links: [], createdAt: Date.now() - 86400000 * 3,
           comments: [], activityLog: []
         },
         {
           id: 'wi_5', key: 'CORE-5', projectId: 'proj_core', typeId: 'type_comm',
           title: 'Annual Cloud Infrastructure Vendor Renewal',
           description: 'Negotiate 20% volume discount for 2027 reserved compute instances.',
-          statusId: 'st_todo', assigneeId: 'u_admin', deadline: '2026-12-22',
-          sprintId: '', priority: 'Medium',
+          statusId: 'st_todo', assigneeId: 'u_admin', assigneeIds: ['u_admin'], deadline: '2026-12-22',
+          sprintId: '', parentId: '', priority: 'Medium',
           details: 'Compare quotes from primary and secondary cloud providers.',
-          customValues: { cf_budget: '145000', cf_vendor: 'CloudScale Corp' }, attachments: [], createdAt: Date.now() - 86400000 * 2,
+          customValues: { cf_budget: '145000', cf_vendor: 'CloudScale Corp' }, attachments: [], links: [], createdAt: Date.now() - 86400000 * 2,
           comments: [], activityLog: []
         },
         {
           id: 'wi_6', key: 'MOB-1', projectId: 'proj_mob', typeId: 'type_proto',
           title: 'Interactive Prototype for Biometric Onboarding',
           description: 'Design FaceID / TouchID setup screens with fallback PIN flow.',
-          statusId: 'st_done', assigneeId: 'u_admin', deadline: '2026-12-11',
-          sprintId: 'sp_mob_1', priority: 'Medium',
+          statusId: 'st_done', assigneeId: 'u_admin', assigneeIds: ['u_admin'], deadline: '2026-12-11',
+          sprintId: 'sp_mob_1', parentId: '', priority: 'Medium',
           details: 'Approved by Product Design on Tuesday review.',
-          customValues: { cf_figma: 'https://figma.com/file/mob-onboarding' }, attachments: [], createdAt: Date.now() - 86400000 * 4,
+          customValues: { cf_figma: 'https://figma.com/file/mob-onboarding' }, attachments: [], links: [], createdAt: Date.now() - 86400000 * 4,
           comments: [], activityLog: []
         },
         {
           id: 'wi_7', key: 'MOB-2', projectId: 'proj_mob', typeId: 'type_task',
           title: 'Configure Push Notification Certificates for iOS',
           description: 'Generate APNs keys and store securely in deployment secrets.',
-          statusId: 'st_todo', assigneeId: 'u_admin', deadline: '2026-12-18',
-          sprintId: '', priority: 'Low',
+          statusId: 'st_todo', assigneeId: 'u_admin', assigneeIds: ['u_admin'], deadline: '2026-12-18',
+          sprintId: '', parentId: '', priority: 'Low',
           details: 'Verify silent push delivery on iOS 18 test devices.',
-          customValues: { cf_est: '4' }, attachments: [], createdAt: Date.now() - 86400000 * 1,
+          customValues: { cf_est: '4' }, attachments: [], links: [], createdAt: Date.now() - 86400000 * 1,
           comments: [], activityLog: []
         }
       ];
@@ -659,7 +667,6 @@
       }
       const existingUsers = await getDocs(colRef('users'));
       if (!existingUsers.empty) {
-        // Migrate legacy demo credentials if present from an earlier session
         const cleanupPromises = [];
         existingUsers.docs.forEach(d => {
           const u = d.data();
@@ -704,7 +711,6 @@
 
           await seedIfEmpty();
 
-          // Subscribe to all 6 collections
           const colNames = ['users', 'projects', 'sprints', 'workItems', 'itemTypes', 'statuses'];
           let loadedCount = 0;
 
@@ -715,7 +721,6 @@
                 if (name === 'statuses') state.statuses.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
                 if (name === 'workItems') state.workItems.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-                // Keep currentUser synced if edited in Admin Panel
                 if (name === 'users' && state.currentUser) {
                   const updated = state.users.find(u => u.id === state.currentUser.id);
                   if (updated) state.currentUser = updated;
@@ -730,6 +735,7 @@
                     renderApp();
                     if (name === 'workItems' && state.activeModalItemId) {
                       window.refreshOpenWorkItemActivity();
+                      window.refreshOpenWorkItemRelations();
                     }
                   }
                 }
@@ -741,7 +747,6 @@
           });
           updateSyncBadge(true);
         } else {
-          // Graceful fallback if Firebase config is absent
           useMemoryFallback = true;
           await seedIfEmpty();
           updateSyncBadge(false);
@@ -776,7 +781,6 @@
       errBox.classList.add('hidden');
       state.currentUser = matched;
 
-      // Set default project
       const accessible = getAccessibleProjects();
       if (isAdmin()) {
         state.selectedProjectId = accessible.length ? accessible[0].id : 'ALL';
@@ -814,7 +818,6 @@
       return state.projects.filter(p => (p.memberIds || []).includes(state.currentUser?.id));
     }
 
-    // Returns work items visible to the current user in the active project context
     function getVisibleWorkItems(projectId = state.selectedProjectId) {
       let items = state.workItems;
       if (projectId && projectId !== 'ALL') {
@@ -823,9 +826,8 @@
         const projIds = new Set(getAccessibleProjects().map(p => p.id));
         items = items.filter(i => projIds.has(i.projectId));
       }
-      // Non-admin users ONLY see work items assigned to them
       if (!isAdmin()) {
-        items = items.filter(i => getAssigneeIds(i).includes(state.currentUser?.id));
+        items = items.filter(i => getItemAssigneeIds(i).includes(state.currentUser?.id));
       }
       return items;
     }
@@ -857,13 +859,11 @@
     function renderApp() {
       if (!state.currentUser) return;
 
-      // Update user footer
       const initials = (state.currentUser.fullName || state.currentUser.username).split(' ').map(s => s[0]).join('').slice(0, 2).toUpperCase();
       document.getElementById('user-avatar').textContent = initials;
       document.getElementById('user-display-name').textContent = state.currentUser.fullName || state.currentUser.username;
       document.getElementById('user-display-role').textContent = state.currentUser.role;
 
-      // Update project selector
       const projSelect = document.getElementById('sidebar-project-select');
       const accessibleProjects = getAccessibleProjects();
       let projOptions = '';
@@ -881,7 +881,6 @@
       }
       projSelect.innerHTML = projOptions;
 
-      // Non-admin filter banner
       const banner = document.getElementById('non-admin-banner');
       if (!isAdmin() && ['board', 'backlog', 'list'].includes(state.activeView)) {
         banner.classList.remove('hidden');
@@ -889,7 +888,6 @@
         banner.classList.add('hidden');
       }
 
-      // Header Create Button visibility
       const createBtn = document.getElementById('header-create-btn');
       if (hasPerm('canCreate') && (accessibleProjects.length > 0)) {
         createBtn.classList.remove('hidden');
@@ -897,7 +895,6 @@
         createBtn.classList.add('hidden');
       }
 
-      // Sidebar Navigation
       const navItems = [
         { id: 'dashboard', label: isAdmin() && state.selectedProjectId === 'ALL' ? 'All Projects Overview' : 'Project Overview', icon: '📊' },
         { id: 'board', label: 'Sprint Board', icon: '📋' },
@@ -920,7 +917,6 @@
         `;
       }).join('');
 
-      // Page Header & Workspace Content
       const activeProject = state.projects.find(p => p.id === state.selectedProjectId);
       const titleMap = {
         dashboard: state.selectedProjectId === 'ALL' ? 'All Projects Overview' : `${activeProject?.name || 'Project'} — Overview`,
@@ -957,7 +953,7 @@
     }
 
     // =========================================================================
-    // 8. SHARED BADGE & CARD RENDERERS
+    // 8. SHARED BADGE, RELATION & CARD RENDERERS
     // =========================================================================
     function renderTypeBadge(typeId) {
       const t = state.itemTypes.find(x => x.id === typeId) || { name: 'Item', icon: '📌', color: 'Slate' };
@@ -986,36 +982,72 @@
       return u ? (u.fullName || u.username) : 'Unassigned';
     }
 
-    function getAssigneeIds(item) {
-      if (Array.isArray(item.assigneeIds)) return [...new Set(item.assigneeIds.filter(Boolean))];
+    // Supports both new `assigneeIds` array and legacy single `assigneeId`
+    function getItemAssigneeIds(item) {
+      if (!item) return [];
+      if (Array.isArray(item.assigneeIds)) return item.assigneeIds.filter(Boolean);
       return item.assigneeId ? [item.assigneeId] : [];
     }
 
-    function getAssigneeNames(item) {
-      const ids = getAssigneeIds(item);
-      return ids.length ? ids.map(getUserName).join(', ') : 'Unassigned';
+    function getAssigneesLabel(item) {
+      const ids = getItemAssigneeIds(item);
+      if (!ids.length) return 'Unassigned';
+      return ids.map(id => getUserName(id)).join(', ');
     }
 
-    const ISSUE_LINK_TYPES = [
-      'relates to',
-      'blocks',
-      'is blocked by',
-      'duplicates',
-      'is duplicated by',
-      'parent of',
-      'child of'
-    ];
+    function renderAssigneeBadges(item) {
+      const ids = getItemAssigneeIds(item);
+      if (!ids.length) {
+        return `<span class="text-[11px] text-slate-400 italic">Unassigned</span>`;
+      }
+      if (ids.length === 1) {
+        return `<span class="text-[11px] text-slate-600 truncate">${escapeHtml(getUserName(ids[0]))}</span>`;
+      }
+      const names = ids.map(id => getUserName(id));
+      const chips = ids.slice(0, 3).map((id, idx) => {
+        const name = names[idx];
+        const initials = name.split(' ').map(s => s[0]).join('').slice(0, 2).toUpperCase();
+        return `<span title="${escapeHtml(name)}" class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 border-2 border-white text-[10px] font-bold -ml-1.5 first:ml-0">${escapeHtml(initials)}</span>`;
+      }).join('');
+      const extra = ids.length > 3 ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-200 text-slate-700 border-2 border-white text-[10px] font-bold -ml-1.5">+${ids.length - 3}</span>` : '';
+      return `
+        <div class="inline-flex items-center gap-1.5 min-w-0" title="${escapeHtml(names.join(', '))}">
+          <div class="flex items-center shrink-0">${chips}${extra}</div>
+          <span class="text-[11px] text-slate-600 truncate">${ids.length} assignees</span>
+        </div>
+      `;
+    }
 
-    function inverseIssueLinkType(type) {
-      const inverses = {
-        'blocks': 'is blocked by',
-        'is blocked by': 'blocks',
-        'duplicates': 'is duplicated by',
-        'is duplicated by': 'duplicates',
-        'parent of': 'child of',
-        'child of': 'parent of'
-      };
-      return inverses[type] || type;
+    function getChildItems(parentId) {
+      return state.workItems.filter(i => i.parentId === parentId);
+    }
+
+    function isDescendant(candidateId, ancestorId) {
+      let current = state.workItems.find(i => i.id === candidateId);
+      const visited = new Set();
+      while (current && current.parentId && !visited.has(current.id)) {
+        if (current.parentId === ancestorId) return true;
+        visited.add(current.id);
+        current = state.workItems.find(i => i.id === current.parentId);
+      }
+      return false;
+    }
+
+    function renderRelationBadges(item) {
+      const parent = item.parentId ? state.workItems.find(i => i.id === item.parentId) : null;
+      const childCount = getChildItems(item.id).length;
+      const linkCount = (item.links || []).filter(l => state.workItems.some(w => w.id === l.targetId)).length;
+      let html = '';
+      if (parent) {
+        html += `<span title="Parent: ${escapeHtml(parent.key)} ${escapeHtml(parent.title)}" class="text-[10px] text-purple-700 bg-purple-50 border border-purple-200 px-1.5 py-0.5 rounded font-semibold">↳ ${escapeHtml(parent.key)}</span>`;
+      }
+      if (childCount > 0) {
+        html += `<span title="${childCount} child item(s)" class="text-[10px] text-teal-700 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded font-semibold">🌿 ${childCount}</span>`;
+      }
+      if (linkCount > 0) {
+        html += `<span title="${linkCount} linked item(s)" class="text-[10px] text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded font-semibold">🔗 ${linkCount}</span>`;
+      }
+      return html;
     }
 
     // =========================================================================
@@ -1072,7 +1104,7 @@
         <div class="space-y-6 fade-in">
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             ${stats.map(s => `
-              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
                 <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">${s.label}</p>
                 <div class="mt-2 flex items-baseline justify-between">
                   <span class="text-3xl font-extrabold text-slate-900">${s.value}</span>
@@ -1123,15 +1155,16 @@
                   ${recentItems.map(item => `
                     <div onclick="window.openWorkItemModal('${item.id}')" class="py-3 flex items-center justify-between gap-3 hover:bg-slate-50 px-2 -mx-2 rounded-xl cursor-pointer transition">
                       <div class="min-w-0">
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
                           <span class="text-[11px] font-bold text-slate-400">${escapeHtml(item.key)}</span>
                           ${renderTypeBadge(item.typeId)}
+                          ${renderRelationBadges(item)}
                         </div>
                         <p class="text-xs font-semibold text-slate-800 truncate mt-1">${escapeHtml(item.title)}</p>
                       </div>
                       <div class="shrink-0 flex flex-col items-end gap-1">
                         ${renderStatusBadge(item.statusId)}
-                        <span class="text-[10px] text-slate-400">${escapeHtml(getAssigneeNames(item))}</span>
+                        <span class="text-[10px] text-slate-400 max-w-[140px] truncate" title="${escapeHtml(getAssigneesLabel(item))}">${escapeHtml(getAssigneesLabel(item))}</span>
                       </div>
                     </div>
                   `).join('')}
@@ -1212,7 +1245,6 @@
 
     function renderBoardView() {
       const sprints = getProjectSprints();
-      // Default to first active sprint if none selected
       if (!state.selectedSprintId && sprints.length) {
         const active = sprints.find(s => s.status === 'Active') || sprints[0];
         state.selectedSprintId = active.id;
@@ -1226,6 +1258,14 @@
       const doneStatus = state.statuses[state.statuses.length - 1];
       const doneCount = doneStatus ? items.filter(i => i.statusId === doneStatus.id).length : 0;
       const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
+
+      const colCount = Math.min(Math.max(state.statuses.length, 1), 4);
+      const gridColsClass = {
+        1: 'xl:grid-cols-1',
+        2: 'xl:grid-cols-2',
+        3: 'xl:grid-cols-3',
+        4: 'xl:grid-cols-4'
+      }[colCount] || 'xl:grid-cols-4';
 
       return `
         <div class="space-y-4 fade-in">
@@ -1253,7 +1293,7 @@
           </div>
 
           <!-- Kanban Columns -->
-          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-${Math.min(Math.max(state.statuses.length, 1), 4)} gap-4 items-start">
+          <div class="grid grid-cols-1 md:grid-cols-2 ${gridColsClass} gap-4 items-start">
             ${state.statuses.map(st => {
               const colItems = items.filter(i => i.statusId === st.id);
               const c = getColorStyle(st.color);
@@ -1271,7 +1311,7 @@
                   <div class="space-y-2.5 flex-1">
                     ${colItems.map(item => `
                       <div draggable="${hasPerm('canEdit')}" ondragstart="window.onCardDragStart(event, '${item.id}')"
-                        class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-xs hover:border-indigo-300 hover:shadow-md transition cursor-pointer group">
+                        class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm hover:border-indigo-300 hover:shadow-md transition cursor-pointer group">
                         <div onclick="window.openWorkItemModal('${item.id}')">
                           <div class="flex items-center justify-between gap-2">
                             <span class="text-[11px] font-bold text-slate-400">${escapeHtml(item.key)}</span>
@@ -1280,12 +1320,13 @@
                           <p class="text-xs font-semibold text-slate-900 mt-1.5 leading-snug">${escapeHtml(item.title)}</p>
                           <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
                             ${renderTypeBadge(item.typeId)}
+                            ${renderRelationBadges(item)}
                             ${(item.attachments?.length) ? `<span class="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">📎 ${item.attachments.length}</span>` : ''}
                             ${(item.comments?.length) ? `<span class="text-[10px] text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded font-semibold">💬 ${item.comments.length}</span>` : ''}
                           </div>
                         </div>
                         <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                          <span class="text-[11px] text-slate-500 truncate">${escapeHtml(getAssigneeNames(item))}</span>
+                          <div class="min-w-0 flex-1">${renderAssigneeBadges(item)}</div>
                           ${hasPerm('canEdit') ? `
                             <select onchange="window.quickStatusChange('${item.id}', this.value)" onclick="event.stopPropagation()"
                               class="text-[10px] bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-1 text-slate-600 focus:outline-none">
@@ -1343,7 +1384,6 @@
       const sprints = getProjectSprints();
       let items = getVisibleWorkItems();
 
-      // Apply filters
       if (state.filters.search) {
         const q = state.filters.search.toLowerCase();
         items = items.filter(i => i.title.toLowerCase().includes(q) || i.key.toLowerCase().includes(q));
@@ -1359,12 +1399,13 @@
               <span class="text-xs font-bold text-slate-400 shrink-0 w-16">${escapeHtml(item.key)}</span>
               ${renderTypeBadge(item.typeId)}
               <span class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(item.title)}</span>
+              <span class="hidden sm:inline-flex items-center gap-1 shrink-0">${renderRelationBadges(item)}</span>
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
               ${(item.comments?.length) ? `<span class="text-[10px] text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded font-semibold">💬 ${item.comments.length}</span>` : ''}
               ${renderPriorityBadge(item.priority)}
               ${renderStatusBadge(item.statusId)}
-              <span class="text-[11px] text-slate-500 hidden md:inline">${escapeHtml(getAssigneeNames(item))}</span>
+              <span class="text-[11px] text-slate-500 hidden md:inline max-w-[160px] truncate" title="${escapeHtml(getAssigneesLabel(item))}">${escapeHtml(getAssigneesLabel(item))}</span>
               ${(hasPerm('canEdit') || hasPerm('canManageSprints')) ? `
                 <select onchange="window.moveItemToSprint('${item.id}', this.value)"
                   class="text-[11px] bg-white border border-slate-200 rounded-lg px-2 py-1 text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500">
@@ -1401,7 +1442,7 @@
             const spItems = items.filter(i => i.sprintId === sp.id);
             const collapsed = state.collapsedSections[sp.id];
             return `
-              <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+              <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
                 <div onclick="window.toggleSection('${sp.id}')" class="px-4 py-3.5 bg-slate-50/80 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-100/70 transition">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <span class="text-xs text-slate-400">${collapsed ? '▶' : '▼'}</span>
@@ -1417,7 +1458,7 @@
           }).join('')}
 
           <!-- Backlog Section -->
-          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
             <div onclick="window.toggleSection('BACKLOG')" class="px-4 py-3.5 bg-indigo-50/60 flex items-center justify-between gap-3 cursor-pointer">
               <div class="flex items-center gap-2.5">
                 <span class="text-xs text-indigo-500">${state.collapsedSections['BACKLOG'] ? '▶' : '▼'}</span>
@@ -1459,7 +1500,7 @@
             </select>
           </div>
 
-          <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-xs">
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
             <table class="w-full text-left border-collapse min-w-[760px]">
               <thead>
                 <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -1468,7 +1509,7 @@
                   <th class="py-3 px-4">Title</th>
                   <th class="py-3 px-4">Status</th>
                   <th class="py-3 px-4">Priority</th>
-                  <th class="py-3 px-4">Assignee</th>
+                  <th class="py-3 px-4">Assignees</th>
                   <th class="py-3 px-4">Sprint</th>
                   <th class="py-3 px-4">Deadline</th>
                 </tr>
@@ -1480,10 +1521,13 @@
                     <tr onclick="window.openWorkItemModal('${item.id}')" class="hover:bg-slate-50 cursor-pointer transition">
                       <td class="py-3 px-4 font-bold text-indigo-600 whitespace-nowrap">${escapeHtml(item.key)}</td>
                       <td class="py-3 px-4 whitespace-nowrap">${renderTypeBadge(item.typeId)}</td>
-                      <td class="py-3 px-4 font-semibold text-slate-800 max-w-xs truncate">${escapeHtml(item.title)}</td>
+                      <td class="py-3 px-4 font-semibold text-slate-800 max-w-xs">
+                        <div class="truncate">${escapeHtml(item.title)}</div>
+                        <div class="flex flex-wrap gap-1 mt-1 empty:hidden">${renderRelationBadges(item)}</div>
+                      </td>
                       <td class="py-3 px-4 whitespace-nowrap">${renderStatusBadge(item.statusId)}</td>
                       <td class="py-3 px-4 whitespace-nowrap">${renderPriorityBadge(item.priority)}</td>
-                      <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${escapeHtml(getAssigneeNames(item))}</td>
+                      <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${renderAssigneeBadges(item)}</td>
                       <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${sp ? escapeHtml(sp.name) : '<span class="text-slate-400 italic">Backlog</span>'}</td>
                       <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(item.deadline || '—')}</td>
                     </tr>
@@ -1508,7 +1552,7 @@
           <div class="flex items-center justify-between">
             <p class="text-xs text-slate-500">Showing ${sprints.length} sprint(s) in current scope.</p>
             ${canManage ? `
-              <button onclick="window.openSprintModal()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-xs transition cursor-pointer">
+              <button onclick="window.openSprintModal()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-sm transition cursor-pointer">
                 + New Sprint
               </button>
             ` : ''}
@@ -1519,7 +1563,7 @@
               const proj = state.projects.find(p => p.id === s.projectId);
               const spItems = getVisibleWorkItems(s.projectId).filter(i => i.sprintId === s.id);
               return `
-                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
                   <div>
                     <div class="flex items-center justify-between gap-2">
                       <span class="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">${proj ? escapeHtml(proj.key) : 'PROJ'}</span>
@@ -1625,10 +1669,266 @@
     };
 
     // =========================================================================
-    // 14. WORK ITEM CREATE / EDIT / VIEW MODAL (WITH DYNAMIC FIELDS & ATTACHMENTS)
+    // 14. WORK ITEM MODAL (RELATIONSHIPS, DYNAMIC FIELDS, ATTACHMENTS, COMMENTS)
     // =========================================================================
     let modalAttachments = [];
-    let modalIssueLinks = [];
+
+    window.refreshOpenWorkItemRelations = () => {
+      const itemId = state.activeModalItemId;
+      if (!itemId) return;
+      const item = state.workItems.find(i => i.id === itemId);
+      if (!item) return;
+
+      const canEdit = hasPerm('canEdit');
+
+      // 1. Update Parent Breadcrumb in header
+      const breadcrumbEl = document.getElementById('wi-parent-breadcrumb');
+      if (breadcrumbEl) {
+        const parent = item.parentId ? state.workItems.find(i => i.id === item.parentId) : null;
+        if (parent) {
+          breadcrumbEl.classList.remove('hidden');
+          breadcrumbEl.innerHTML = `
+            <span class="text-[11px] text-slate-500">Parent:</span>
+            <button type="button" onclick="window.openWorkItemModal('${parent.id}')"
+              class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 text-[11px] font-semibold transition cursor-pointer">
+              <span>⬆️ ${escapeHtml(parent.key)}</span>
+              <span class="truncate max-w-[220px]">${escapeHtml(parent.title)}</span>
+            </button>
+          `;
+        } else {
+          breadcrumbEl.classList.add('hidden');
+          breadcrumbEl.innerHTML = '';
+        }
+      }
+
+      // 2. Render Child Items section
+      const childrenWrap = document.getElementById('wi-children-list');
+      const childProgressEl = document.getElementById('wi-children-progress');
+      const existingChildSelect = document.getElementById('wi-link-child-select');
+      if (childrenWrap) {
+        const children = getChildItems(item.id);
+        const doneStatus = state.statuses[state.statuses.length - 1];
+        const doneCount = doneStatus ? children.filter(c => c.statusId === doneStatus.id).length : 0;
+        const pct = children.length ? Math.round((doneCount / children.length) * 100) : 0;
+
+        if (childProgressEl) {
+          childProgressEl.innerHTML = children.length ? `
+            <div class="flex items-center gap-2.5 mt-2">
+              <div class="flex-1 bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                <div class="bg-emerald-500 h-full rounded-full transition-all duration-300" style="width:${pct}%"></div>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-600">${doneCount}/${children.length} Done (${pct}%)</span>
+            </div>
+          ` : '';
+        }
+
+        if (!children.length) {
+          childrenWrap.innerHTML = `<p class="text-[11px] text-slate-400 italic py-2">No child items yet. Create a new child or link an existing item below.</p>`;
+        } else {
+          childrenWrap.innerHTML = children.map(ch => `
+            <div class="flex items-center justify-between gap-2.5 bg-white p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 transition">
+              <div onclick="window.openWorkItemModal('${ch.id}')" class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
+                <span class="text-[11px] font-bold text-indigo-600 shrink-0">${escapeHtml(ch.key)}</span>
+                ${renderTypeBadge(ch.typeId)}
+                <span class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(ch.title)}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                ${renderStatusBadge(ch.statusId)}
+                <span class="text-[10px] text-slate-400 hidden sm:inline max-w-[130px] truncate" title="${escapeHtml(getAssigneesLabel(ch))}">${escapeHtml(getAssigneesLabel(ch))}</span>
+                ${canEdit ? `<button type="button" onclick="window.unlinkChildItem('${item.id}', '${ch.id}')" title="Remove from parent" class="px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">Unlink</button>` : ''}
+              </div>
+            </div>
+          `).join('');
+        }
+
+        if (existingChildSelect) {
+          const candidates = state.workItems.filter(w =>
+            w.projectId === item.projectId &&
+            w.id !== item.id &&
+            w.parentId !== item.id &&
+            !isDescendant(item.id, w.id)
+          );
+          existingChildSelect.innerHTML = `<option value="">Select existing item to add as child...</option>` +
+            candidates.map(c => `<option value="${c.id}">[${escapeHtml(c.key)}] ${escapeHtml(c.title)}</option>`).join('');
+        }
+      }
+
+      // 3. Render Linked Items section
+      const linksWrap = document.getElementById('wi-links-list');
+      const linkTargetSelect = document.getElementById('wi-link-target-select');
+      if (linksWrap) {
+        const links = (item.links || []).filter(l => state.workItems.some(w => w.id === l.targetId));
+        if (!links.length) {
+          linksWrap.innerHTML = `<p class="text-[11px] text-slate-400 italic py-2">No linked work items yet.</p>`;
+        } else {
+          linksWrap.innerHTML = links.map(l => {
+            const target = state.workItems.find(w => w.id === l.targetId);
+            if (!target) return '';
+            const relObj = LINK_RELATIONS.find(r => r.value === l.type);
+            return `
+              <div class="flex items-center justify-between gap-2.5 bg-white p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 transition">
+                <div onclick="window.openWorkItemModal('${target.id}')" class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
+                  <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold uppercase tracking-wide shrink-0">${escapeHtml(relObj?.label || l.type)}</span>
+                  <span class="text-[11px] font-bold text-indigo-600 shrink-0">${escapeHtml(target.key)}</span>
+                  ${renderTypeBadge(target.typeId)}
+                  <span class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(target.title)}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  ${renderStatusBadge(target.statusId)}
+                  ${canEdit ? `<button type="button" onclick="window.removeWorkItemLink('${item.id}', '${l.id}', '${target.id}')" class="px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">Unlink</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        if (linkTargetSelect) {
+          const candidates = state.workItems.filter(w => w.projectId === item.projectId && w.id !== item.id);
+          linkTargetSelect.innerHTML = `<option value="">Select work item to link...</option>` +
+            candidates.map(c => `<option value="${c.id}">[${escapeHtml(c.key)}] ${escapeHtml(c.title)}</option>`).join('');
+        }
+      }
+    };
+
+    window.linkExistingChild = async (parentId) => {
+      if (!hasPerm('canEdit')) {
+        showToast('You do not have permission to link items.', 'warning');
+        return;
+      }
+      const sel = document.getElementById('wi-link-child-select');
+      const childId = sel?.value;
+      if (!childId) return;
+      if (childId === parentId || isDescendant(parentId, childId)) {
+        showToast('Cannot create a circular parent-child relationship.', 'error');
+        return;
+      }
+      const parent = state.workItems.find(i => i.id === parentId);
+      const child = state.workItems.find(i => i.id === childId);
+      if (!parent || !child) return;
+
+      const oldParent = child.parentId ? state.workItems.find(i => i.id === child.parentId) : null;
+      const childLog = createActivityEntry('field_changed', 'Updated Parent Item', {
+        field: 'Parent', oldValue: oldParent ? oldParent.key : 'None', newValue: parent.key
+      });
+      const parentLog = createActivityEntry('child_added', `Added child item ${child.key} (${child.title})`);
+
+      await updateRecord('workItems', child.id, {
+        parentId: parent.id,
+        updatedAt: Date.now(),
+        updatedByName: getActorInfo().actorName,
+        activityLog: [...(child.activityLog || []), childLog]
+      });
+      await updateRecord('workItems', parent.id, {
+        updatedAt: Date.now(),
+        updatedByName: getActorInfo().actorName,
+        activityLog: [...(parent.activityLog || []), parentLog]
+      });
+      window.refreshOpenWorkItemRelations();
+      window.refreshOpenWorkItemActivity();
+      showToast(`Linked ${child.key} as child of ${parent.key}`, 'success');
+    };
+
+    window.unlinkChildItem = async (parentId, childId) => {
+      if (!hasPerm('canEdit')) return;
+      const parent = state.workItems.find(i => i.id === parentId);
+      const child = state.workItems.find(i => i.id === childId);
+      if (!parent || !child) return;
+
+      const childLog = createActivityEntry('field_changed', 'Removed Parent Item', {
+        field: 'Parent', oldValue: parent.key, newValue: 'None'
+      });
+      const parentLog = createActivityEntry('child_removed', `Unlinked child item ${child.key}`);
+
+      await updateRecord('workItems', child.id, {
+        parentId: '',
+        updatedAt: Date.now(),
+        updatedByName: getActorInfo().actorName,
+        activityLog: [...(child.activityLog || []), childLog]
+      });
+      await updateRecord('workItems', parent.id, {
+        updatedAt: Date.now(),
+        updatedByName: getActorInfo().actorName,
+        activityLog: [...(parent.activityLog || []), parentLog]
+      });
+      window.refreshOpenWorkItemRelations();
+      window.refreshOpenWorkItemActivity();
+      showToast(`Unlinked ${child.key} from ${parent.key}`, 'info');
+    };
+
+    window.addWorkItemLink = async (sourceId) => {
+      if (!hasPerm('canEdit')) {
+        showToast('You do not have permission to link items.', 'warning');
+        return;
+      }
+      const relType = document.getElementById('wi-link-type-select')?.value;
+      const targetId = document.getElementById('wi-link-target-select')?.value;
+      if (!relType || !targetId || targetId === sourceId) return;
+
+      const source = state.workItems.find(i => i.id === sourceId);
+      const target = state.workItems.find(i => i.id === targetId);
+      if (!source || !target) return;
+
+      if ((source.links || []).some(l => l.targetId === targetId && l.type === relType)) {
+        showToast('This relationship already exists.', 'warning');
+        return;
+      }
+
+      const relObj = LINK_RELATIONS.find(r => r.value === relType) || LINK_RELATIONS[0];
+      const linkPairId = uid('lnk');
+      const sourceLink = { id: linkPairId, type: relObj.value, targetId: target.id };
+      const targetLink = { id: linkPairId, type: relObj.inverse, targetId: source.id };
+
+      const srcLog = createActivityEntry('link_added', `Linked: ${relObj.label} ${target.key}`);
+      const tgtLog = createActivityEntry('link_added', `Linked: ${relObj.inverse} ${source.key}`);
+
+      await updateRecord('workItems', source.id, {
+        links: [...(source.links || []), sourceLink],
+        updatedAt: Date.now(),
+        updatedByName: getActorInfo().actorName,
+        activityLog: [...(source.activityLog || []), srcLog]
+      });
+      await updateRecord('workItems', target.id, {
+        links: [...(target.links || []), targetLink],
+        updatedAt: Date.now(),
+        updatedByName: getActorInfo().actorName,
+        activityLog: [...(target.activityLog || []), tgtLog]
+      });
+
+      window.refreshOpenWorkItemRelations();
+      window.refreshOpenWorkItemActivity();
+      showToast(`Linked ${source.key} ${relObj.value} ${target.key}`, 'success');
+    };
+
+    window.removeWorkItemLink = async (sourceId, linkId, targetId) => {
+      if (!hasPerm('canEdit')) return;
+      const source = state.workItems.find(i => i.id === sourceId);
+      const target = state.workItems.find(i => i.id === targetId);
+      if (!source) return;
+
+      const srcLinks = (source.links || []).filter(l => l.id !== linkId);
+      const srcLog = createActivityEntry('link_removed', `Removed link with ${target ? target.key : 'item'}`);
+      await updateRecord('workItems', source.id, {
+        links: srcLinks,
+        updatedAt: Date.now(),
+        updatedByName: getActorInfo().actorName,
+        activityLog: [...(source.activityLog || []), srcLog]
+      });
+
+      if (target) {
+        const tgtLinks = (target.links || []).filter(l => l.id !== linkId);
+        const tgtLog = createActivityEntry('link_removed', `Removed link with ${source.key}`);
+        await updateRecord('workItems', target.id, {
+          links: tgtLinks,
+          updatedAt: Date.now(),
+          updatedByName: getActorInfo().actorName,
+          activityLog: [...(target.activityLog || []), tgtLog]
+        });
+      }
+
+      window.refreshOpenWorkItemRelations();
+      window.refreshOpenWorkItemActivity();
+      showToast('Link removed', 'info');
+    };
 
     window.setActivityTab = (tab) => {
       state.activeActivityTab = tab;
@@ -1686,7 +1986,7 @@
           const canDel = isOwner || isAdmin();
           const isEditing = state.editingCommentId === entry.id;
           return `
-            <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-2xs">
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex items-center gap-2.5">
                   <div class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 font-bold text-[11px] flex items-center justify-center shrink-0">${escapeHtml(initials)}</div>
@@ -1718,7 +2018,6 @@
             </div>
           `;
         } else {
-          // Audit log entry
           return `
             <div class="flex items-start gap-2.5 px-3 py-2 rounded-xl bg-slate-100/80 border border-slate-200/70 text-xs">
               <span class="text-slate-400 mt-0.5">🕒</span>
@@ -1820,27 +2119,30 @@
       showToast('Comment deleted', 'info');
     };
 
-    window.openWorkItemModal = (itemId = null) => {
+    window.openWorkItemModal = (itemId = null, presetParentId = null) => {
       state.activeModalItemId = itemId;
       state.activeActivityTab = 'all';
       state.editingCommentId = null;
       const existing = itemId ? state.workItems.find(i => i.id === itemId) : null;
+      const presetParent = (!existing && presetParentId) ? state.workItems.find(i => i.id === presetParentId) : null;
       const canEdit = existing ? hasPerm('canEdit') : hasPerm('canCreate');
       const canDelete = existing && hasPerm('canDelete');
       const accessibleProjects = getAccessibleProjects();
 
-      const initialProjId = existing?.projectId || (state.selectedProjectId !== 'ALL' ? state.selectedProjectId : accessibleProjects[0]?.id);
+      const initialProjId = existing?.projectId || presetParent?.projectId || (state.selectedProjectId !== 'ALL' ? state.selectedProjectId : accessibleProjects[0]?.id);
       const initialTypeId = existing?.typeId || state.itemTypes[0]?.id;
       const initialStatusId = existing?.statusId || state.statuses[0]?.id;
+      const initialParentId = existing?.parentId || presetParent?.id || '';
+      const initialSprintId = existing?.sprintId || presetParent?.sprintId || '';
       modalAttachments = existing?.attachments ? JSON.parse(JSON.stringify(existing.attachments)) : [];
-      modalIssueLinks = existing?.issueLinks ? JSON.parse(JSON.stringify(existing.issueLinks)) : [];
 
       openModal(`
         <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
           <div>
+            <div id="wi-parent-breadcrumb" class="hidden flex items-center gap-2 mb-1.5"></div>
             <div class="flex items-center gap-2.5">
               <span class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">${existing ? escapeHtml(existing.key) : 'NEW ITEM'}</span>
-              <h3 class="text-base font-bold text-slate-900">${existing ? 'Work Item Details' : 'Create Work Item'}</h3>
+              <h3 class="text-base font-bold text-slate-900">${existing ? 'Work Item Details' : (presetParent ? `Create Child of ${escapeHtml(presetParent.key)}` : 'Create Work Item')}</h3>
             </div>
             ${existing ? `<p id="wi-last-updated-meta" class="text-[11px] text-slate-500 mt-1"></p>` : ''}
           </div>
@@ -1851,7 +2153,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Project</label>
-              <select id="wi-project" name="projectId" ${existing || !canEdit ? 'disabled' : ''} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100">
+              <select id="wi-project" name="projectId" ${existing || presetParent || !canEdit ? 'disabled' : ''} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100">
                 ${accessibleProjects.map(p => `<option value="${p.id}" ${p.id === initialProjId ? 'selected' : ''}>[${escapeHtml(p.key)}] ${escapeHtml(p.name)}</option>`).join('')}
               </select>
             </div>
@@ -1875,12 +2177,7 @@
               class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-medium disabled:bg-slate-100" />
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Assignees</label>
-              <div id="wi-assignees" class="max-h-28 overflow-y-auto border border-slate-300 rounded-xl p-2 space-y-1 bg-white"></div>
-              <p class="text-[10px] text-slate-400 mt-1">Select one or more project members.</p>
-            </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Sprint</label>
               <select id="wi-sprint" name="sprintId" ${!canEdit ? 'disabled' : ''} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100"></select>
@@ -1898,6 +2195,19 @@
           </div>
 
           <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold text-slate-600">Assignees (Select one or more)</label>
+              <span id="wi-assignees-count" class="text-[11px] font-semibold text-indigo-600"></span>
+            </div>
+            <div id="wi-assignees-wrap" class="bg-slate-50 border border-slate-300 rounded-xl p-2.5 flex flex-wrap gap-2 max-h-36 overflow-y-auto"></div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Parent Work Item (Optional)</label>
+            <select id="wi-parent" name="parentId" ${!canEdit ? 'disabled' : ''} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100"></select>
+          </div>
+
+          <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Description</label>
             <textarea name="description" rows="3" ${!canEdit ? 'disabled' : ''} placeholder="Detailed description..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs disabled:bg-slate-100">${escapeHtml(existing?.description || '')}</textarea>
           </div>
@@ -1907,20 +2217,58 @@
             <textarea name="details" rows="2" ${!canEdit ? 'disabled' : ''} placeholder="Implementation notes, links, or comments..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs disabled:bg-slate-100">${escapeHtml(existing?.details || '')}</textarea>
           </div>
 
-          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <h4 class="text-xs font-bold text-slate-800">Work Item Relationships</h4>
-                <p class="text-[11px] text-slate-500">Link any item type, including multiple parent-child items.</p>
-              </div>
-              ${canEdit ? `<button type="button" onclick="window.addIssueLink()" class="px-3 py-1.5 bg-white border border-slate-300 hover:border-indigo-400 text-xs font-semibold text-slate-700 rounded-lg">+ Add Link</button>` : ''}
-            </div>
-            <div id="wi-issue-links" class="space-y-2"></div>
-            ${existing ? `<div id="wi-incoming-links" class="space-y-1"></div>` : ''}
-          </div>
-
           <!-- Dynamic Custom Fields Container -->
           <div id="wi-custom-fields-wrap" class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3"></div>
+
+          ${existing ? `
+            <!-- Child Work Items Section (JIRA-style Hierarchy) -->
+            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 class="text-xs font-bold text-slate-800">🌿 Child Work Items</h4>
+                  <p class="text-[11px] text-slate-500">Break down this work item into sub-stories, tasks, bugs, approvals, etc.</p>
+                </div>
+                ${hasPerm('canCreate') ? `
+                  <button type="button" onclick="window.openWorkItemModal(null, '${existing.id}')"
+                    class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg cursor-pointer transition">
+                    + Create Child Item
+                  </button>
+                ` : ''}
+              </div>
+              <div id="wi-children-progress"></div>
+              <div id="wi-children-list" class="space-y-2"></div>
+              ${canEdit ? `
+                <div class="pt-2 border-t border-slate-200/80 flex flex-col sm:flex-row gap-2">
+                  <select id="wi-link-child-select" class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+                  <button type="button" onclick="window.linkExistingChild('${existing.id}')"
+                    class="px-3.5 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold rounded-xl shrink-0 cursor-pointer transition">
+                    + Link Existing Child
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Linked Work Items Section (Related / Blocks / Duplicates / Depends On) -->
+            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
+              <div>
+                <h4 class="text-xs font-bold text-slate-800">🔗 Linked Work Items</h4>
+                <p class="text-[11px] text-slate-500">Connect related items, blockers, duplicates, or dependencies.</p>
+              </div>
+              <div id="wi-links-list" class="space-y-2"></div>
+              ${canEdit ? `
+                <div class="pt-2 border-t border-slate-200/80 flex flex-col sm:flex-row gap-2">
+                  <select id="wi-link-type-select" class="sm:w-40 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    ${LINK_RELATIONS.map(r => `<option value="${r.value}">${escapeHtml(r.label)}</option>`).join('')}
+                  </select>
+                  <select id="wi-link-target-select" class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+                  <button type="button" onclick="window.addWorkItemLink('${existing.id}')"
+                    class="px-3.5 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold rounded-xl shrink-0 cursor-pointer transition">
+                    + Link Item
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
 
           <!-- Supporting Attachments -->
           <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
@@ -1972,100 +2320,76 @@
             </div>
             <div class="flex items-center gap-2">
               <button type="button" onclick="window.closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">Close</button>
-              ${canEdit ? `<button type="submit" class="px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs">Save Work Item</button>` : ''}
+              ${canEdit ? `<button type="submit" class="px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm">Save Work Item</button>` : ''}
             </div>
           </div>
         </form>
       `);
 
-      let assigneesInitialized = false;
       const populateProjectDependents = (projId) => {
         const proj = state.projects.find(p => p.id === projId);
-        const members = state.users.filter(u => (proj?.memberIds || []).includes(u.id));
-        const checkedAssignees = Array.from(document.querySelectorAll('#wi-assignees input[name="assigneeIds"]:checked')).map(input => input.value);
-        const selectedAssignees = assigneesInitialized
-          ? (existing ? checkedAssignees : checkedAssignees.filter(id => members.some(member => member.id === id)))
-          : existing
-            ? getAssigneeIds(existing)
-            : [isAdmin() ? members[0]?.id : state.currentUser.id].filter(Boolean);
-        const existingAssigneeUsers = existing
-          ? state.users.filter(u => selectedAssignees.includes(u.id) && !members.some(m => m.id === u.id))
-          : [];
-        const assigneeUsers = [...members, ...existingAssigneeUsers];
-        document.getElementById('wi-assignees').innerHTML = assigneeUsers.length
-          ? assigneeUsers.map(u => `
-            <label class="flex items-center gap-2 text-xs text-slate-700">
-              <input type="checkbox" name="assigneeIds" value="${escapeHtml(u.id)}" ${selectedAssignees.includes(u.id) ? 'checked' : ''} ${!canEdit ? 'disabled' : ''} class="rounded border-slate-300 text-indigo-600" />
-              <span>${escapeHtml(u.fullName || u.username)} <span class="text-slate-400">(${escapeHtml(u.role)})</span></span>
-            </label>
-          `).join('')
-          : '<p class="text-[11px] text-slate-400">No project members available.</p>';
-        assigneesInitialized = true;
+        const existingAssigneeIds = existing
+          ? getItemAssigneeIds(existing)
+          : (!isAdmin() ? [state.currentUser.id] : []);
+        const selectedSet = new Set(existingAssigneeIds);
+
+        const memberIdSet = new Set([...(proj?.memberIds || []), ...existingAssigneeIds]);
+        const members = state.users.filter(u => memberIdSet.has(u.id));
+
+        const assigneesWrap = document.getElementById('wi-assignees-wrap');
+        const assigneesCount = document.getElementById('wi-assignees-count');
+        const updateCount = () => {
+          const checked = assigneesWrap.querySelectorAll('input[name="assigneeIds"]:checked').length;
+          if (assigneesCount) assigneesCount.textContent = checked ? `${checked} selected` : 'Unassigned';
+        };
+
+        if (!members.length) {
+          assigneesWrap.innerHTML = `<span class="text-[11px] text-slate-400 italic">No users assigned to this project.</span>`;
+        } else {
+          assigneesWrap.innerHTML = members.map(u => {
+            const isChecked = selectedSet.has(u.id);
+            return `
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition select-none ${isChecked ? 'bg-indigo-50 border-indigo-300 text-indigo-800 font-semibold' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'} ${!canEdit ? 'opacity-70 pointer-events-none' : ''}">
+                <input type="checkbox" name="assigneeIds" value="${u.id}" ${isChecked ? 'checked' : ''} ${!canEdit ? 'disabled' : ''} class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                <span>${escapeHtml(u.fullName || u.username)}</span>
+                <span class="text-[10px] text-slate-400 font-normal">(${escapeHtml(u.role)})</span>
+              </label>
+            `;
+          }).join('');
+
+          assigneesWrap.querySelectorAll('input[name="assigneeIds"]').forEach(cb => {
+            cb.addEventListener('change', (ev) => {
+              const lbl = ev.target.closest('label');
+              if (ev.target.checked) {
+                lbl.classList.remove('bg-white', 'border-slate-200', 'text-slate-700', 'hover:bg-slate-100');
+                lbl.classList.add('bg-indigo-50', 'border-indigo-300', 'text-indigo-800', 'font-semibold');
+              } else {
+                lbl.classList.remove('bg-indigo-50', 'border-indigo-300', 'text-indigo-800', 'font-semibold');
+                lbl.classList.add('bg-white', 'border-slate-200', 'text-slate-700', 'hover:bg-slate-100');
+              }
+              updateCount();
+            });
+          });
+        }
+        updateCount();
 
         const projSprints = state.sprints.filter(s => s.projectId === projId);
         const sprintSel = document.getElementById('wi-sprint');
         sprintSel.innerHTML = `<option value="">Backlog (No Sprint)</option>` +
-          projSprints.map(s => `<option value="${s.id}" ${s.id === (existing?.sprintId || '') ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('');
-        renderIssueLinks();
-      };
+          projSprints.map(s => `<option value="${s.id}" ${s.id === initialSprintId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('');
 
-      const renderIssueLinks = () => {
-        const linksEl = document.getElementById('wi-issue-links');
-        if (!linksEl) return;
-        const projId = document.getElementById('wi-project')?.value || initialProjId;
-        const visibleTargets = isAdmin() ? state.workItems : getVisibleWorkItems(projId);
-        const candidates = visibleTargets.filter(item =>
-          item.id !== existing?.id &&
-          (item.projectId === projId || modalIssueLinks.some(link => link.targetId === item.id))
-        );
-        linksEl.innerHTML = modalIssueLinks.length
-          ? modalIssueLinks.map((link, index) => {
-            const target = candidates.find(item => item.id === link.targetId);
-            return `
-              <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_auto] gap-2">
-                <select data-link-index="${index}" data-link-field="targetId" ${!canEdit ? 'disabled' : ''} class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white disabled:bg-slate-100">
-                  <option value="">Choose a work item...</option>
-                  ${candidates.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === link.targetId ? 'selected' : ''}>${escapeHtml(item.key)} — ${escapeHtml(item.title)}</option>`).join('')}
-                  ${link.targetId && !target ? `<option value="${escapeHtml(link.targetId)}" selected>Unavailable work item</option>` : ''}
-                </select>
-                <select data-link-index="${index}" data-link-field="type" ${!canEdit ? 'disabled' : ''} class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white disabled:bg-slate-100">
-                  ${ISSUE_LINK_TYPES.map(type => `<option value="${escapeHtml(type)}" ${type === link.type ? 'selected' : ''}>${escapeHtml(type)}</option>`).join('')}
-                </select>
-                ${canEdit ? `<button type="button" onclick="window.removeIssueLink(${index})" class="px-2.5 py-2 text-rose-600 hover:bg-rose-50 rounded-lg text-xs font-semibold">Remove</button>` : ''}
-              </div>
-            `;
-          }).join('')
-          : '<p class="text-[11px] text-slate-400 italic">No linked work items.</p>';
-
-        linksEl.querySelectorAll('select[data-link-index]').forEach(select => {
-          select.onchange = (event) => {
-            const el = event.currentTarget;
-            modalIssueLinks[Number(el.dataset.linkIndex)][el.dataset.linkField] = el.value;
-          };
-        });
-
-        const incomingEl = document.getElementById('wi-incoming-links');
-        if (incomingEl && existing) {
-          const incoming = state.workItems.flatMap(item =>
-            (item.issueLinks || [])
-              .filter(link => link.targetId === existing.id && (isAdmin() || getAssigneeIds(item).includes(state.currentUser?.id)))
-              .map(link => ({ item, type: inverseIssueLinkType(link.type) }))
+        const parentSel = document.getElementById('wi-parent');
+        if (parentSel) {
+          const parentCandidates = state.workItems.filter(w =>
+            w.projectId === projId &&
+            (!existing || (w.id !== existing.id && !isDescendant(w.id, existing.id)))
           );
-          incomingEl.innerHTML = incoming.length
-            ? `<p class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Links from other items</p>` +
-              incoming.map(({ item, type }) => `<p class="text-[11px] text-slate-600">${escapeHtml(item.key)} — ${escapeHtml(item.title)} <span class="text-slate-400">(${escapeHtml(type)})</span></p>`).join('')
-            : '';
+          parentSel.innerHTML = `<option value="">No Parent (Top-Level Item)</option>` +
+            parentCandidates.map(w => {
+              const t = state.itemTypes.find(x => x.id === w.typeId);
+              return `<option value="${w.id}" ${w.id === initialParentId ? 'selected' : ''}>[${escapeHtml(w.key)}] ${t ? escapeHtml(t.icon) + ' ' : ''}${escapeHtml(w.title)}</option>`;
+            }).join('');
         }
-      };
-
-      window.addIssueLink = () => {
-        modalIssueLinks.push({ targetId: '', type: 'relates to' });
-        renderIssueLinks();
-      };
-
-      window.removeIssueLink = (index) => {
-        modalIssueLinks.splice(index, 1);
-        renderIssueLinks();
       };
 
       const renderCustomFields = (typeId) => {
@@ -2151,10 +2475,15 @@
       populateProjectDependents(initialProjId);
       renderCustomFields(initialTypeId);
       renderAttachmentsList();
-      if (existing) window.refreshOpenWorkItemActivity();
+      if (existing) {
+        window.refreshOpenWorkItemRelations();
+        window.refreshOpenWorkItemActivity();
+      }
 
-      document.getElementById('wi-project').onchange = (e) => populateProjectDependents(e.target.value);
-      document.getElementById('wi-type').onchange = (e) => renderCustomFields(e.target.value);
+      const projEl = document.getElementById('wi-project');
+      if (projEl) projEl.onchange = (e) => populateProjectDependents(e.target.value);
+      const typeEl = document.getElementById('wi-type');
+      if (typeEl) typeEl.onchange = (e) => renderCustomFields(e.target.value);
 
       const fileInput = document.getElementById('wi-file-input');
       if (fileInput) {
@@ -2180,8 +2509,20 @@
 
       if (canDelete) {
         document.getElementById('wi-delete-btn').onclick = async () => {
-          const ok = await showConfirm('Delete Work Item', `Are you sure you want to delete ${existing.key}?`);
+          const ok = await showConfirm('Delete Work Item', `Are you sure you want to delete ${existing.key}? Any child items will become top-level items.`);
           if (!ok) return;
+          const children = getChildItems(existing.id);
+          for (const ch of children) {
+            await updateRecord('workItems', ch.id, { parentId: '' });
+          }
+          for (const l of (existing.links || [])) {
+            const target = state.workItems.find(w => w.id === l.targetId);
+            if (target) {
+              await updateRecord('workItems', target.id, {
+                links: (target.links || []).filter(tl => tl.targetId !== existing.id)
+              });
+            }
+          }
           await deleteRecord('workItems', existing.id);
           closeModal();
           showToast(`${existing.key} deleted`, 'info');
@@ -2192,7 +2533,7 @@
         e.preventDefault();
         if (!canEdit) return;
         const fd = new FormData(e.target);
-        const projId = existing ? existing.projectId : fd.get('projectId');
+        const projId = existing ? existing.projectId : (presetParent ? presetParent.projectId : fd.get('projectId'));
         const typeId = fd.get('typeId');
         const typeObj = state.itemTypes.find(t => t.id === typeId);
 
@@ -2205,53 +2546,7 @@
           }
         });
 
-        const id = existing ? existing.id : uid('wi');
         let itemKey = existing?.key;
-        const newStatusId = fd.get('statusId');
-        const newTitle = fd.get('title').trim();
-        const newAssigneeIds = [...new Set(fd.getAll('assigneeIds').filter(Boolean))];
-        const newIssueLinks = modalIssueLinks
-          .filter(link => link.targetId)
-          .map(link => ({ targetId: link.targetId, type: link.type }));
-        const linkKeys = newIssueLinks.map(link => `${link.targetId}\u0000${link.type}`);
-        if (newIssueLinks.some(link => link.targetId === id) || new Set(linkKeys).size !== linkKeys.length) {
-          showToast('Choose a different work item or relationship type for each link.', 'warning');
-          return;
-        }
-        if (newIssueLinks.some(link => !ISSUE_LINK_TYPES.includes(link.type))) {
-          showToast('Choose a valid relationship type for each linked item.', 'warning');
-          return;
-        }
-
-        const hierarchyEdges = [];
-        state.workItems.forEach(item => {
-          if (item.id === id) return;
-          (item.issueLinks || []).forEach(link => {
-            if (link.type === 'parent of') hierarchyEdges.push([item.id, link.targetId]);
-            if (link.type === 'child of') hierarchyEdges.push([link.targetId, item.id]);
-          });
-        });
-        const hasPath = (fromId, toId, visited = new Set()) => {
-          if (fromId === toId) return true;
-          if (visited.has(fromId)) return false;
-          visited.add(fromId);
-          return hierarchyEdges.some(([parentId, childId]) =>
-            parentId === fromId && hasPath(childId, toId, visited)
-          );
-        };
-        for (const link of newIssueLinks) {
-          let edge = null;
-          if (link.type === 'parent of') edge = [id, link.targetId];
-          if (link.type === 'child of') edge = [link.targetId, id];
-          if (edge) {
-            if (hasPath(edge[1], edge[0])) {
-              showToast('Parent-child relationships cannot create a cycle.', 'warning');
-              return;
-            }
-            hierarchyEdges.push(edge);
-          }
-        }
-
         if (!existing) {
           const proj = state.projects.find(p => p.id === projId);
           const seq = proj?.nextSeq || (state.workItems.filter(i => i.projectId === projId).length + 1);
@@ -2259,15 +2554,39 @@
           if (proj) await updateRecord('projects', proj.id, { nextSeq: seq + 1 });
         }
 
+        const id = existing ? existing.id : uid('wi');
+        const newStatusId = fd.get('statusId');
+        const newTitle = (fd.get('title') || '').trim();
+        const newAssigneeIds = fd.getAll('assigneeIds').filter(Boolean);
+        const newAssigneeId = newAssigneeIds[0] || '';
         const newSprintId = fd.get('sprintId');
         const newPriority = fd.get('priority');
         const newDeadline = fd.get('deadline');
-        const newDescription = fd.get('description').trim();
-        const newDetails = fd.get('details').trim();
+        const newParentId = fd.get('parentId') || '';
+        const newDescription = (fd.get('description') || '').trim();
+        const newDetails = (fd.get('details') || '').trim();
+
+        if (existing && newParentId && (newParentId === existing.id || isDescendant(newParentId, existing.id))) {
+          showToast('Invalid parent: circular hierarchy detected.', 'error');
+          return;
+        }
 
         const newLogs = [...(existing?.activityLog || [])];
         if (!existing) {
           newLogs.push(createActivityEntry('created', `Created work item ${itemKey}`));
+          if (newParentId) {
+            const parentObj = state.workItems.find(w => w.id === newParentId);
+            if (parentObj) {
+              newLogs.push(createActivityEntry('field_changed', 'Assigned Parent Item', {
+                field: 'Parent', oldValue: 'None', newValue: parentObj.key
+              }));
+              await updateRecord('workItems', parentObj.id, {
+                updatedAt: Date.now(),
+                updatedByName: getActorInfo().actorName,
+                activityLog: [...(parentObj.activityLog || []), createActivityEntry('child_added', `Created child item ${itemKey} (${newTitle})`)]
+              });
+            }
+          }
         } else {
           const checkDiff = (label, oldVal, newVal) => {
             if ((oldVal || '') !== (newVal || '')) {
@@ -2276,18 +2595,21 @@
               }));
             }
           };
+          const oldParentKey = existing.parentId ? (state.workItems.find(w => w.id === existing.parentId)?.key || 'None') : 'None';
+          const newParentKey = newParentId ? (state.workItems.find(w => w.id === newParentId)?.key || 'None') : 'None';
           checkDiff('Title', existing.title, newTitle);
           checkDiff('Type', state.itemTypes.find(t => t.id === existing.typeId)?.name, state.itemTypes.find(t => t.id === typeId)?.name);
           checkDiff('Status', state.statuses.find(s => s.id === existing.statusId)?.name, state.statuses.find(s => s.id === newStatusId)?.name);
-          checkDiff('Assignees', getAssigneeNames(existing), newAssigneeIds.length ? newAssigneeIds.map(getUserName).join(', ') : 'Unassigned');
-          checkDiff('Work Item Relationships', JSON.stringify(existing.issueLinks || []), JSON.stringify(newIssueLinks));
+          const oldAssigneesText = getAssigneesLabel(existing);
+          const newAssigneesText = newAssigneeIds.length ? newAssigneeIds.map(uidVal => getUserName(uidVal)).join(', ') : 'Unassigned';
+          checkDiff('Assignees', oldAssigneesText, newAssigneesText);
           checkDiff('Sprint', state.sprints.find(s => s.id === existing.sprintId)?.name || 'Backlog', state.sprints.find(s => s.id === newSprintId)?.name || 'Backlog');
+          checkDiff('Parent', oldParentKey, newParentKey);
           checkDiff('Priority', existing.priority, newPriority);
           checkDiff('Deadline', existing.deadline, newDeadline);
           checkDiff('Description', existing.description, newDescription);
           checkDiff('Details', existing.details, newDetails);
 
-          // Custom fields diff
           (typeObj?.customFields || []).forEach(f => {
             const oldCv = existing.customValues?.[f.id];
             const newCv = customValues[f.id];
@@ -2298,7 +2620,6 @@
             }
           });
 
-          // Attachments diff
           const oldNames = new Set((existing.attachments || []).map(a => a.name));
           const newNames = new Set(modalAttachments.map(a => a.name));
           modalAttachments.forEach(a => {
@@ -2315,16 +2636,17 @@
           typeId,
           statusId: newStatusId,
           title: newTitle,
+          assigneeId: newAssigneeId,
           assigneeIds: newAssigneeIds,
-          assigneeId: newAssigneeIds[0] || '',
-          issueLinks: newIssueLinks,
           sprintId: newSprintId,
+          parentId: newParentId,
           priority: newPriority,
           deadline: newDeadline,
           description: newDescription,
           details: newDetails,
           customValues,
           attachments: modalAttachments,
+          links: existing?.links || [],
           comments: existing?.comments || [],
           activityLog: newLogs,
           createdAt: existing?.createdAt || Date.now(),
@@ -2364,7 +2686,7 @@
           <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
             ${tabs.map(t => `
               <button onclick="window.setAdminTab('${t.id}')"
-                class="px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${state.adminTab === t.id ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
+                class="px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${state.adminTab === t.id ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
                 ${t.label}
               </button>
             `).join('')}
@@ -2377,7 +2699,7 @@
     // --- ADMIN TAB 1: USERS & ROLES ---
     function renderAdminUsersTab() {
       return `
-        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
           <div class="p-4 border-b border-slate-200 flex items-center justify-between">
             <div>
               <h3 class="text-sm font-bold text-slate-900">User Accounts & Permissions</h3>
@@ -2527,7 +2849,6 @@
           }
         });
 
-        // Sync project memberships
         const selectedProjIds = new Set(fd.getAll('projIds'));
         for (const p of state.projects) {
           const members = new Set(p.memberIds || []);
@@ -2573,7 +2894,7 @@
       return `
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <!-- Left: Work Item Types List -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
             <div class="flex items-center justify-between mb-3">
               <h3 class="text-sm font-bold text-slate-900">Work Item Types</h3>
               <button onclick="window.openTypeModal()" class="px-2.5 py-1.5 bg-indigo-600 text-white text-[11px] font-semibold rounded-lg cursor-pointer">+ New Type</button>
@@ -2600,7 +2921,7 @@
           </div>
 
           <!-- Right: Custom Fields for Selected Type -->
-          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
             ${selectedType ? `
               <div class="flex items-center justify-between pb-4 border-b border-slate-200">
                 <div>
@@ -2766,7 +3087,7 @@
     // --- ADMIN TAB 3: WORKFLOW STATUSES ---
     function renderAdminStatusesTab() {
       return `
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs max-w-2xl">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm max-w-2xl">
           <div class="flex items-center justify-between mb-4">
             <div>
               <h3 class="text-sm font-bold text-slate-900">Workflow Statuses</h3>
@@ -2856,7 +3177,7 @@
     // --- ADMIN TAB 4: PROJECTS ---
     function renderAdminProjectsTab() {
       return `
-        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
           <div class="p-4 border-b border-slate-200 flex items-center justify-between">
             <div>
               <h3 class="text-sm font-bold text-slate-900">Projects Management</h3>
@@ -2952,8 +3273,12 @@
       showToast('Project deleted', 'info');
     };
 
-    // Start application
-    window.addEventListener('DOMContentLoaded', initApp);
+    // Start application safely whether DOMContentLoaded has already fired or not
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
   </script>
 </body>
 </html>
