@@ -825,7 +825,7 @@
       }
       // Non-admin users ONLY see work items assigned to them
       if (!isAdmin()) {
-        items = items.filter(i => i.assigneeId === state.currentUser?.id);
+        items = items.filter(i => getAssigneeIds(i).includes(state.currentUser?.id));
       }
       return items;
     }
@@ -986,6 +986,38 @@
       return u ? (u.fullName || u.username) : 'Unassigned';
     }
 
+    function getAssigneeIds(item) {
+      if (Array.isArray(item.assigneeIds)) return [...new Set(item.assigneeIds.filter(Boolean))];
+      return item.assigneeId ? [item.assigneeId] : [];
+    }
+
+    function getAssigneeNames(item) {
+      const ids = getAssigneeIds(item);
+      return ids.length ? ids.map(getUserName).join(', ') : 'Unassigned';
+    }
+
+    const ISSUE_LINK_TYPES = [
+      'relates to',
+      'blocks',
+      'is blocked by',
+      'duplicates',
+      'is duplicated by',
+      'parent of',
+      'child of'
+    ];
+
+    function inverseIssueLinkType(type) {
+      const inverses = {
+        'blocks': 'is blocked by',
+        'is blocked by': 'blocks',
+        'duplicates': 'is duplicated by',
+        'is duplicated by': 'duplicates',
+        'parent of': 'child of',
+        'child of': 'parent of'
+      };
+      return inverses[type] || type;
+    }
+
     // =========================================================================
     // 9. VIEW 1: DASHBOARD / OVERVIEW
     // =========================================================================
@@ -1099,7 +1131,7 @@
                       </div>
                       <div class="shrink-0 flex flex-col items-end gap-1">
                         ${renderStatusBadge(item.statusId)}
-                        <span class="text-[10px] text-slate-400">${escapeHtml(getUserName(item.assigneeId))}</span>
+                        <span class="text-[10px] text-slate-400">${escapeHtml(getAssigneeNames(item))}</span>
                       </div>
                     </div>
                   `).join('')}
@@ -1253,7 +1285,7 @@
                           </div>
                         </div>
                         <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                          <span class="text-[11px] text-slate-500 truncate">${escapeHtml(getUserName(item.assigneeId))}</span>
+                          <span class="text-[11px] text-slate-500 truncate">${escapeHtml(getAssigneeNames(item))}</span>
                           ${hasPerm('canEdit') ? `
                             <select onchange="window.quickStatusChange('${item.id}', this.value)" onclick="event.stopPropagation()"
                               class="text-[10px] bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-1 text-slate-600 focus:outline-none">
@@ -1332,7 +1364,7 @@
               ${(item.comments?.length) ? `<span class="text-[10px] text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded font-semibold">💬 ${item.comments.length}</span>` : ''}
               ${renderPriorityBadge(item.priority)}
               ${renderStatusBadge(item.statusId)}
-              <span class="text-[11px] text-slate-500 hidden md:inline">${escapeHtml(getUserName(item.assigneeId))}</span>
+              <span class="text-[11px] text-slate-500 hidden md:inline">${escapeHtml(getAssigneeNames(item))}</span>
               ${(hasPerm('canEdit') || hasPerm('canManageSprints')) ? `
                 <select onchange="window.moveItemToSprint('${item.id}', this.value)"
                   class="text-[11px] bg-white border border-slate-200 rounded-lg px-2 py-1 text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500">
@@ -1451,7 +1483,7 @@
                       <td class="py-3 px-4 font-semibold text-slate-800 max-w-xs truncate">${escapeHtml(item.title)}</td>
                       <td class="py-3 px-4 whitespace-nowrap">${renderStatusBadge(item.statusId)}</td>
                       <td class="py-3 px-4 whitespace-nowrap">${renderPriorityBadge(item.priority)}</td>
-                      <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${escapeHtml(getUserName(item.assigneeId))}</td>
+                      <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${escapeHtml(getAssigneeNames(item))}</td>
                       <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${sp ? escapeHtml(sp.name) : '<span class="text-slate-400 italic">Backlog</span>'}</td>
                       <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(item.deadline || '—')}</td>
                     </tr>
@@ -1596,6 +1628,7 @@
     // 14. WORK ITEM CREATE / EDIT / VIEW MODAL (WITH DYNAMIC FIELDS & ATTACHMENTS)
     // =========================================================================
     let modalAttachments = [];
+    let modalIssueLinks = [];
 
     window.setActivityTab = (tab) => {
       state.activeActivityTab = tab;
@@ -1800,6 +1833,7 @@
       const initialTypeId = existing?.typeId || state.itemTypes[0]?.id;
       const initialStatusId = existing?.statusId || state.statuses[0]?.id;
       modalAttachments = existing?.attachments ? JSON.parse(JSON.stringify(existing.attachments)) : [];
+      modalIssueLinks = existing?.issueLinks ? JSON.parse(JSON.stringify(existing.issueLinks)) : [];
 
       openModal(`
         <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
@@ -1843,8 +1877,9 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Assignee</label>
-              <select id="wi-assignee" name="assigneeId" ${!canEdit ? 'disabled' : ''} class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white disabled:bg-slate-100"></select>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Assignees</label>
+              <div id="wi-assignees" class="max-h-28 overflow-y-auto border border-slate-300 rounded-xl p-2 space-y-1 bg-white"></div>
+              <p class="text-[10px] text-slate-400 mt-1">Select one or more project members.</p>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Sprint</label>
@@ -1870,6 +1905,18 @@
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Details / Notes</label>
             <textarea name="details" rows="2" ${!canEdit ? 'disabled' : ''} placeholder="Implementation notes, links, or comments..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs disabled:bg-slate-100">${escapeHtml(existing?.details || '')}</textarea>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h4 class="text-xs font-bold text-slate-800">Work Item Relationships</h4>
+                <p class="text-[11px] text-slate-500">Link any item type, including multiple parent-child items.</p>
+              </div>
+              ${canEdit ? `<button type="button" onclick="window.addIssueLink()" class="px-3 py-1.5 bg-white border border-slate-300 hover:border-indigo-400 text-xs font-semibold text-slate-700 rounded-lg">+ Add Link</button>` : ''}
+            </div>
+            <div id="wi-issue-links" class="space-y-2"></div>
+            ${existing ? `<div id="wi-incoming-links" class="space-y-1"></div>` : ''}
           </div>
 
           <!-- Dynamic Custom Fields Container -->
@@ -1931,18 +1978,94 @@
         </form>
       `);
 
+      let assigneesInitialized = false;
       const populateProjectDependents = (projId) => {
         const proj = state.projects.find(p => p.id === projId);
         const members = state.users.filter(u => (proj?.memberIds || []).includes(u.id));
-        const assigneeSel = document.getElementById('wi-assignee');
-        const defaultAssignee = existing ? existing.assigneeId : (!isAdmin() ? state.currentUser.id : (members[0]?.id || ''));
-        assigneeSel.innerHTML = `<option value="">Unassigned</option>` +
-          members.map(u => `<option value="${u.id}" ${u.id === defaultAssignee ? 'selected' : ''}>${escapeHtml(u.fullName || u.username)} (${escapeHtml(u.role)})</option>`).join('');
+        const checkedAssignees = Array.from(document.querySelectorAll('#wi-assignees input[name="assigneeIds"]:checked')).map(input => input.value);
+        const selectedAssignees = assigneesInitialized
+          ? (existing ? checkedAssignees : checkedAssignees.filter(id => members.some(member => member.id === id)))
+          : existing
+            ? getAssigneeIds(existing)
+            : [isAdmin() ? members[0]?.id : state.currentUser.id].filter(Boolean);
+        const existingAssigneeUsers = existing
+          ? state.users.filter(u => selectedAssignees.includes(u.id) && !members.some(m => m.id === u.id))
+          : [];
+        const assigneeUsers = [...members, ...existingAssigneeUsers];
+        document.getElementById('wi-assignees').innerHTML = assigneeUsers.length
+          ? assigneeUsers.map(u => `
+            <label class="flex items-center gap-2 text-xs text-slate-700">
+              <input type="checkbox" name="assigneeIds" value="${escapeHtml(u.id)}" ${selectedAssignees.includes(u.id) ? 'checked' : ''} ${!canEdit ? 'disabled' : ''} class="rounded border-slate-300 text-indigo-600" />
+              <span>${escapeHtml(u.fullName || u.username)} <span class="text-slate-400">(${escapeHtml(u.role)})</span></span>
+            </label>
+          `).join('')
+          : '<p class="text-[11px] text-slate-400">No project members available.</p>';
+        assigneesInitialized = true;
 
         const projSprints = state.sprints.filter(s => s.projectId === projId);
         const sprintSel = document.getElementById('wi-sprint');
         sprintSel.innerHTML = `<option value="">Backlog (No Sprint)</option>` +
           projSprints.map(s => `<option value="${s.id}" ${s.id === (existing?.sprintId || '') ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('');
+        renderIssueLinks();
+      };
+
+      const renderIssueLinks = () => {
+        const linksEl = document.getElementById('wi-issue-links');
+        if (!linksEl) return;
+        const projId = document.getElementById('wi-project')?.value || initialProjId;
+        const visibleTargets = isAdmin() ? state.workItems : getVisibleWorkItems(projId);
+        const candidates = visibleTargets.filter(item =>
+          item.id !== existing?.id &&
+          (item.projectId === projId || modalIssueLinks.some(link => link.targetId === item.id))
+        );
+        linksEl.innerHTML = modalIssueLinks.length
+          ? modalIssueLinks.map((link, index) => {
+            const target = candidates.find(item => item.id === link.targetId);
+            return `
+              <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_auto] gap-2">
+                <select data-link-index="${index}" data-link-field="targetId" ${!canEdit ? 'disabled' : ''} class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white disabled:bg-slate-100">
+                  <option value="">Choose a work item...</option>
+                  ${candidates.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === link.targetId ? 'selected' : ''}>${escapeHtml(item.key)} — ${escapeHtml(item.title)}</option>`).join('')}
+                  ${link.targetId && !target ? `<option value="${escapeHtml(link.targetId)}" selected>Unavailable work item</option>` : ''}
+                </select>
+                <select data-link-index="${index}" data-link-field="type" ${!canEdit ? 'disabled' : ''} class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white disabled:bg-slate-100">
+                  ${ISSUE_LINK_TYPES.map(type => `<option value="${escapeHtml(type)}" ${type === link.type ? 'selected' : ''}>${escapeHtml(type)}</option>`).join('')}
+                </select>
+                ${canEdit ? `<button type="button" onclick="window.removeIssueLink(${index})" class="px-2.5 py-2 text-rose-600 hover:bg-rose-50 rounded-lg text-xs font-semibold">Remove</button>` : ''}
+              </div>
+            `;
+          }).join('')
+          : '<p class="text-[11px] text-slate-400 italic">No linked work items.</p>';
+
+        linksEl.querySelectorAll('select[data-link-index]').forEach(select => {
+          select.onchange = (event) => {
+            const el = event.currentTarget;
+            modalIssueLinks[Number(el.dataset.linkIndex)][el.dataset.linkField] = el.value;
+          };
+        });
+
+        const incomingEl = document.getElementById('wi-incoming-links');
+        if (incomingEl && existing) {
+          const incoming = state.workItems.flatMap(item =>
+            (item.issueLinks || [])
+              .filter(link => link.targetId === existing.id && (isAdmin() || getAssigneeIds(item).includes(state.currentUser?.id)))
+              .map(link => ({ item, type: inverseIssueLinkType(link.type) }))
+          );
+          incomingEl.innerHTML = incoming.length
+            ? `<p class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Links from other items</p>` +
+              incoming.map(({ item, type }) => `<p class="text-[11px] text-slate-600">${escapeHtml(item.key)} — ${escapeHtml(item.title)} <span class="text-slate-400">(${escapeHtml(type)})</span></p>`).join('')
+            : '';
+        }
+      };
+
+      window.addIssueLink = () => {
+        modalIssueLinks.push({ targetId: '', type: 'relates to' });
+        renderIssueLinks();
+      };
+
+      window.removeIssueLink = (index) => {
+        modalIssueLinks.splice(index, 1);
+        renderIssueLinks();
       };
 
       const renderCustomFields = (typeId) => {
@@ -2082,7 +2205,53 @@
           }
         });
 
+        const id = existing ? existing.id : uid('wi');
         let itemKey = existing?.key;
+        const newStatusId = fd.get('statusId');
+        const newTitle = fd.get('title').trim();
+        const newAssigneeIds = [...new Set(fd.getAll('assigneeIds').filter(Boolean))];
+        const newIssueLinks = modalIssueLinks
+          .filter(link => link.targetId)
+          .map(link => ({ targetId: link.targetId, type: link.type }));
+        const linkKeys = newIssueLinks.map(link => `${link.targetId}\u0000${link.type}`);
+        if (newIssueLinks.some(link => link.targetId === id) || new Set(linkKeys).size !== linkKeys.length) {
+          showToast('Choose a different work item or relationship type for each link.', 'warning');
+          return;
+        }
+        if (newIssueLinks.some(link => !ISSUE_LINK_TYPES.includes(link.type))) {
+          showToast('Choose a valid relationship type for each linked item.', 'warning');
+          return;
+        }
+
+        const hierarchyEdges = [];
+        state.workItems.forEach(item => {
+          if (item.id === id) return;
+          (item.issueLinks || []).forEach(link => {
+            if (link.type === 'parent of') hierarchyEdges.push([item.id, link.targetId]);
+            if (link.type === 'child of') hierarchyEdges.push([link.targetId, item.id]);
+          });
+        });
+        const hasPath = (fromId, toId, visited = new Set()) => {
+          if (fromId === toId) return true;
+          if (visited.has(fromId)) return false;
+          visited.add(fromId);
+          return hierarchyEdges.some(([parentId, childId]) =>
+            parentId === fromId && hasPath(childId, toId, visited)
+          );
+        };
+        for (const link of newIssueLinks) {
+          let edge = null;
+          if (link.type === 'parent of') edge = [id, link.targetId];
+          if (link.type === 'child of') edge = [link.targetId, id];
+          if (edge) {
+            if (hasPath(edge[1], edge[0])) {
+              showToast('Parent-child relationships cannot create a cycle.', 'warning');
+              return;
+            }
+            hierarchyEdges.push(edge);
+          }
+        }
+
         if (!existing) {
           const proj = state.projects.find(p => p.id === projId);
           const seq = proj?.nextSeq || (state.workItems.filter(i => i.projectId === projId).length + 1);
@@ -2090,10 +2259,6 @@
           if (proj) await updateRecord('projects', proj.id, { nextSeq: seq + 1 });
         }
 
-        const id = existing ? existing.id : uid('wi');
-        const newStatusId = fd.get('statusId');
-        const newTitle = fd.get('title').trim();
-        const newAssigneeId = fd.get('assigneeId');
         const newSprintId = fd.get('sprintId');
         const newPriority = fd.get('priority');
         const newDeadline = fd.get('deadline');
@@ -2114,7 +2279,8 @@
           checkDiff('Title', existing.title, newTitle);
           checkDiff('Type', state.itemTypes.find(t => t.id === existing.typeId)?.name, state.itemTypes.find(t => t.id === typeId)?.name);
           checkDiff('Status', state.statuses.find(s => s.id === existing.statusId)?.name, state.statuses.find(s => s.id === newStatusId)?.name);
-          checkDiff('Assignee', getUserName(existing.assigneeId), getUserName(newAssigneeId));
+          checkDiff('Assignees', getAssigneeNames(existing), newAssigneeIds.length ? newAssigneeIds.map(getUserName).join(', ') : 'Unassigned');
+          checkDiff('Work Item Relationships', JSON.stringify(existing.issueLinks || []), JSON.stringify(newIssueLinks));
           checkDiff('Sprint', state.sprints.find(s => s.id === existing.sprintId)?.name || 'Backlog', state.sprints.find(s => s.id === newSprintId)?.name || 'Backlog');
           checkDiff('Priority', existing.priority, newPriority);
           checkDiff('Deadline', existing.deadline, newDeadline);
@@ -2149,7 +2315,9 @@
           typeId,
           statusId: newStatusId,
           title: newTitle,
-          assigneeId: newAssigneeId,
+          assigneeIds: newAssigneeIds,
+          assigneeId: newAssigneeIds[0] || '',
+          issueLinks: newIssueLinks,
           sprintId: newSprintId,
           priority: newPriority,
           deadline: newDeadline,
