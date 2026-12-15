@@ -832,6 +832,15 @@
       return items;
     }
 
+    function getMyWorkItems() {
+      const userId = state.currentUser?.id;
+      const accessibleProjectIds = new Set(getAccessibleProjects().map(project => project.id));
+      return state.workItems.filter(item =>
+        getItemAssigneeIds(item).includes(userId) &&
+        accessibleProjectIds.has(item.projectId)
+      );
+    }
+
     function getProjectSprints(projectId = state.selectedProjectId) {
       if (projectId === 'ALL') return state.sprints;
       return state.sprints.filter(s => s.projectId === projectId);
@@ -897,6 +906,7 @@
 
       const navItems = [
         { id: 'dashboard', label: isAdmin() && state.selectedProjectId === 'ALL' ? 'All Projects Overview' : 'Project Overview', icon: '📊' },
+        { id: 'my-tasks', label: 'My Tasks', icon: '✅' },
         { id: 'board', label: 'Sprint Board', icon: '📋' },
         { id: 'backlog', label: 'Backlog & Sprints', icon: '📚' },
         { id: 'list', label: 'Work Items List', icon: '📝' },
@@ -920,6 +930,7 @@
       const activeProject = state.projects.find(p => p.id === state.selectedProjectId);
       const titleMap = {
         dashboard: state.selectedProjectId === 'ALL' ? 'All Projects Overview' : `${activeProject?.name || 'Project'} — Overview`,
+        'my-tasks': 'My Tasks',
         board: 'Sprint Board',
         backlog: 'Backlog & Sprint Planning',
         list: 'Work Items',
@@ -927,9 +938,11 @@
         admin: 'Admin Panel'
       };
       document.getElementById('page-title').textContent = titleMap[state.activeView] || 'Workspace';
-      document.getElementById('page-subtitle').textContent = activeProject
-        ? `${activeProject.key} • ${activeProject.description || 'Active workspace'}`
-        : (isAdmin() ? `Tracking ${state.projects.length} projects and ${state.workItems.length} total work items` : 'No project selected');
+      document.getElementById('page-subtitle').textContent = state.activeView === 'my-tasks'
+        ? 'Work items assigned to you across your accessible projects'
+        : (activeProject
+          ? `${activeProject.key} • ${activeProject.description || 'Active workspace'}`
+          : (isAdmin() ? `Tracking ${state.projects.length} projects and ${state.workItems.length} total work items` : 'No project selected'));
 
       const ws = document.getElementById('workspace');
       if (!accessibleProjects.length && !isAdmin()) {
@@ -944,12 +957,51 @@
 
       switch (state.activeView) {
         case 'dashboard': ws.innerHTML = renderDashboardView(); break;
+        case 'my-tasks': ws.innerHTML = renderMyTasksView(); break;
         case 'board': ws.innerHTML = renderBoardView(); break;
         case 'backlog': ws.innerHTML = renderBacklogView(); break;
         case 'list': ws.innerHTML = renderListView(); break;
         case 'sprints': ws.innerHTML = renderSprintsView(); break;
         case 'admin': ws.innerHTML = isAdmin() ? renderAdminView() : '<p class="text-sm text-rose-600">Access denied.</p>'; break;
       }
+    }
+
+    function renderMyTasksView() {
+      const items = getMyWorkItems();
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm fade-in">
+          <table class="w-full text-left border-collapse min-w-[760px]">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4">Project</th>
+                <th class="py-3 px-4">Key</th>
+                <th class="py-3 px-4">Type</th>
+                <th class="py-3 px-4">Title</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4">Priority</th>
+                <th class="py-3 px-4">Deadline</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-xs">
+              ${items.map(item => {
+                const project = state.projects.find(p => p.id === item.projectId);
+                return `
+                  <tr onclick="window.openWorkItemModal('${item.id}')" class="hover:bg-slate-50 cursor-pointer transition">
+                    <td class="py-3 px-4 font-semibold text-slate-600 whitespace-nowrap">${escapeHtml(project?.key || '—')}</td>
+                    <td class="py-3 px-4 font-bold text-indigo-600 whitespace-nowrap">${escapeHtml(item.key)}</td>
+                    <td class="py-3 px-4 whitespace-nowrap">${renderTypeBadge(item.typeId)}</td>
+                    <td class="py-3 px-4 font-semibold text-slate-800">${escapeHtml(item.title)}</td>
+                    <td class="py-3 px-4 whitespace-nowrap">${renderStatusBadge(item.statusId)}</td>
+                    <td class="py-3 px-4 whitespace-nowrap">${renderPriorityBadge(item.priority)}</td>
+                    <td class="py-3 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(item.deadline || '—')}</td>
+                  </tr>
+                `;
+              }).join('')}
+              ${!items.length ? '<tr><td colspan="7" class="py-10 text-center text-slate-400">No work items are assigned to you.</td></tr>' : ''}
+            </tbody>
+          </table>
+        </div>
+      `;
     }
 
     // =========================================================================
